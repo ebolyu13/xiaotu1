@@ -1093,8 +1093,8 @@ function renderMeals(){
     const note=h('input',{type:'text',placeholder:'吃了什么（可选）',value:r.note||''});
     note.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.note=note.value; if(note.value&&!rec.time&&cur===todayStr()){ rec.time=nowHM(); tm.value=rec.time; } cleanMeals(); save('meals'); renderMealStrip(); });
     let noteEn=null;
-    if(cur!==todayStr()){ noteEn=h('input',{type:'text',placeholder:'英文说明，给教练看（可选，不填就用中文）',value:r.noteEn||'',style:'margin-top:6px'});
-      noteEn.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.noteEn=noteEn.value; cleanMeals(); save('meals'); }); }
+    noteEn=h('input',{type:'text',placeholder:'English (for coach, optional)',value:r.noteEn||'',style:'margin-top:6px'});
+    noteEn.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.noteEn=noteEn.value; if(noteEn.value&&!rec.time&&cur===todayStr()){ rec.time=nowHM(); tm.value=rec.time; } cleanMeals(); save('meals'); renderMealStrip(); });
     wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note,noteEn,mealDetails(m,r)));
   }
   const times=MEALS.map(m=>day[m.k]&&day[m.k].time).filter(Boolean).sort();
@@ -1957,7 +1957,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v12';
+const APP_VERSION='v13';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
