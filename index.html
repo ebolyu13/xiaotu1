@@ -58,7 +58,8 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background
 .datebar button:hover{background:var(--soft)}
 .datelabel{font-weight:700;font-size:15px;min-width:104px;text-align:center;line-height:1.15}
 .datelabel small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
-.topright{display:flex;align-items:center;gap:8px}
+.topright{display:flex;align-items:center;gap:6px;flex:none}
+@media (max-width:430px){.datelabel{min-width:84px;font-size:14px}.streak{font-size:12px;padding:4px 8px}.todaybtn{padding:4px 10px}.datebar button{width:28px}header.top{padding:10px 10px 8px;gap:6px}}
 .streak{font-family:var(--num);font-weight:600;font-size:13px;background:var(--surface);border-radius:999px;padding:5px 10px;white-space:nowrap}
 .todaybtn{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:5px 12px;font-size:13px}
 .sync{font-size:11px;color:var(--muted);text-align:center;max-width:640px;margin:0 auto;padding:0 16px}
@@ -184,6 +185,25 @@ table.log td.n{font-family:var(--num)}
 .cal button.today{font-weight:700;text-decoration:underline}
 .cal button.sel{outline:2px solid var(--ink);outline-offset:1px}
 
+/* period extras */
+.cal button{position:relative}
+.cal button.fert::after{content:"";position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--c-body)}
+.cal button.ovu::after{content:"★";position:absolute;bottom:-1px;left:0;right:0;font-size:9px;color:var(--c-body);background:none;width:auto;height:auto;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:4px}
+table.cyc{width:100%;border-collapse:collapse;font-size:13px}
+table.cyc th{color:var(--muted);font-weight:500;font-size:11px;text-align:left;padding:4px 3px;border-bottom:1px dashed var(--line)}
+table.cyc td{padding:7px 3px;border-bottom:1px dashed var(--line);font-family:var(--num)}
+.early{color:var(--c-list)} .late{color:var(--warn)} .ontime{color:var(--good)}
+.insight{padding:10px 12px;border-radius:14px;background:var(--bg);margin-top:8px;font-size:14px}
+.insight b{display:block;margin-bottom:2px}
+.insight.warn{background:color-mix(in srgb,var(--warn) 14%,var(--surface))}
+.phrow{display:grid;grid-template-columns:64px 1fr 34px;gap:8px;align-items:center;font-size:13px;margin-top:8px}
+.phrow .track{height:10px;border-radius:999px;background:var(--bg);overflow:hidden}
+.phrow .track i{display:block;height:100%;border-radius:999px}
+.phrow b{font-family:var(--num);text-align:right}
+.kn summary{font-weight:500;color:var(--ink);padding:6px 0}
+.kn p{margin:4px 0 10px;font-size:14px;color:var(--muted)}
 /* meals */
 .meal{padding:12px 0;border-bottom:1px dashed var(--line)}
 .meal:last-child{border-bottom:0}
@@ -390,9 +410,43 @@ body.haswall .sync{color:var(--ink)}
     <div class="panel">
       <div class="cal-head"><button id="calPrev" aria-label="上个月">‹</button><b id="calTitle"></b><button id="calNext" aria-label="下个月">›</button></div>
       <div class="cal" id="cal"></div>
-      <p class="hint" style="margin:10px 0 0">实心＝已记录　虚线＝预测。点日期可切换到那天。</p>
+      <div class="legend"><span><i style="background:var(--c-period)"></i>已记录</span><span><i style="border:1.5px dashed var(--c-period)"></i>预测经期</span><span><i style="background:var(--c-body);width:6px;height:6px"></i>易孕期（估算）</span><span>★ 排卵日（估算）</span></div>
     </div>
     <div class="panel" id="pday"></div>
+
+    <h2>📝 补录以前的经期</h2>
+    <div class="panel">
+      <p class="hint">填得越多，预测越准。至少补 3 次，就能看出你自己的规律。</p>
+      <div class="addrow">
+        <input type="date" id="bkStart" aria-label="开始日期">
+        <input type="number" id="bkDays" min="1" max="14" value="5" aria-label="持续天数" style="width:80px">
+        <span class="hint" style="margin:auto 0">天</span>
+        <button class="btn" id="bkAdd">添加</button>
+      </div>
+    </div>
+
+    <h2>📅 每次的预测和实际</h2>
+    <div class="panel" id="pcycles"></div>
+
+    <h2>🔍 规律和症状分析</h2>
+    <div class="panel" id="panal"></div>
+
+    <div class="panel">
+      <h3>🤖 让 Claude 帮你分析</h3>
+      <p class="hint">把你的周期、症状和每日状态整理成一段文字，复制后发给 Claude，就能得到更详细的个人分析。</p>
+      <button class="btn" id="aiCopy" style="width:100%">复制我的数据和问题</button>
+      <textarea id="aiText" style="display:none;margin-top:10px;min-height:140px" readonly></textarea>
+    </div>
+
+    <h2>📚 小知识</h2>
+    <div class="panel kn" id="pknow"></div>
+
+    <div class="panel">
+      <details><summary>⚙️ 我的通常周期</summary>
+        <p class="hint" style="margin-top:8px">记录少于 2 个完整周期时，用这里的数字来预测。之后会自动按你的记录算。</p>
+        <div class="addrow"><span style="margin:auto 0">周期</span><input type="number" id="cfgCycle" min="18" max="60" style="width:80px"><span style="margin:auto 0">天　经期</span><input type="number" id="cfgLen" min="1" max="14" style="width:70px"><span style="margin:auto 0">天</span></div>
+      </details>
+    </div>
   </section>
 
   <!-- JOURNAL -->
@@ -524,7 +578,7 @@ const nowHM = () => { const d=new Date(); return pad(d.getHours())+':'+pad(d.get
 /* ---------- state & storage ---------- */
 const LS_KEY = 'yu-daily-tracker-v1';
 let S = blank();
-function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null}; }
+function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null, periodCfg:null}; }
 function merge(o){ const b=blank(); if(o&&typeof o==='object'){ for(const k in b){ if(o[k]!==undefined) b[k]=o[k]; } } return b; }
 let col=null, assets=null, saveTimer=null, idb=null;
 const syncEl=document.getElementById('sync');
@@ -597,7 +651,7 @@ function hasRecord(s){ const d=S.days[s]; return !!((d&&Object.keys(d).length)||
 function renderStreak(){
   let s=todayStr(); if(!hasRecord(s)) s=addDays(s,-1);
   let n=0; while(hasRecord(s)&&n<999){ n++; s=addDays(s,-1); }
-  $('streak').textContent=(n?'🔥 连续 ':'🌱 ')+n+' 天';
+  $('streak').textContent=(n?'🔥 ':'🌱 ')+n+' 天';
 }
 function renderGreet(){
   const hr=new Date().getHours();
@@ -863,41 +917,171 @@ function renderMeals(){
 
 /* ---------- period ---------- */
 let calMonth=cur.slice(0,7);
+const PSYM=['痛经','腰酸','疲劳','情绪低落','易怒','头痛','胀气','长痘','乳房胀痛','食欲增加','失眠','腹泻'];
+const PHASES=[{k:'men',n:'经期',c:'var(--c-period)'},{k:'fol',n:'卵泡期',c:'var(--c-state)'},{k:'ovu',n:'排卵期',c:'var(--c-body)'},{k:'lut',n:'黄体期',c:'var(--c-journal)'},{k:'pre',n:'经前',c:'var(--c-meals)'}];
+const cfg=()=>Object.assign({cycle:28,len:5},S.periodCfg||{});
+function wavg(a){ if(!a.length) return null; let s=0,w=0; a.forEach((v,i)=>{ s+=v*(i+1); w+=i+1; }); return s/w; }
+function sd(a){ if(a.length<2) return 0; const m=a.reduce((x,y)=>x+y,0)/a.length; return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/(a.length-1)); }
 function cycles(){
-  const days=Object.keys(S.period).filter(s=>S.period[s].on).sort(), set=new Set(days), starts=[], lens=[];
-  for(const s of days){ if(!set.has(addDays(s,-1))){ starts.push(s); let n=1; while(set.has(addDays(s,n))) n++; lens.push(n); } }
-  const gaps=[]; for(let i=1;i<starts.length;i++){ const g=diffDays(starts[i-1],starts[i]); if(g>=15&&g<=60) gaps.push(g); }
-  const recent=gaps.slice(-6), avgCycle=recent.length?Math.round(recent.reduce((a,b)=>a+b,0)/recent.length):28;
-  const avgLen=lens.length?Math.round(lens.slice(-6).reduce((a,b)=>a+b,0)/Math.min(6,lens.length)):5;
-  const last=starts[starts.length-1]||null; let next=null; const pred=new Set();
-  if(last){ next=addDays(last,avgCycle); for(let k=0;k<3;k++){ const st=addDays(last,avgCycle*(k+1)); for(let i=0;i<avgLen;i++){ const s=addDays(st,i); if(!set.has(s)) pred.add(s); } } }
-  return {avgCycle,avgLen,last,next,pred,hasGaps:recent.length>0};
+  const C=cfg();
+  const days=Object.keys(S.period).filter(s=>S.period[s].on).sort(), set=new Set(days), runs=[];
+  for(const s of days){ if(!set.has(addDays(s,-1))){ let n=1; while(set.has(addDays(s,n))) n++; runs.push({start:s,len:n}); } }
+  const hist=[];   // each completed cycle
+  for(let i=1;i<runs.length;i++){
+    const gap=diffDays(runs[i-1].start,runs[i].start);
+    const prev=hist.filter(x=>x.valid).map(x=>x.gap).slice(-6);
+    const predGap=prev.length?Math.round(wavg(prev)):C.cycle;
+    hist.push({start:runs[i-1].start,len:runs[i-1].len,gap,valid:gap>=15&&gap<=60,predicted:addDays(runs[i-1].start,predGap),actual:runs[i].start,diff:diffDays(addDays(runs[i-1].start,predGap),runs[i].start)});
+  }
+  const gaps=hist.filter(x=>x.valid).map(x=>x.gap).slice(-6);
+  const avgCycle=gaps.length?Math.round(wavg(gaps)):C.cycle;
+  const lensAll=runs.map(r=>r.len).slice(-6);
+  const avgLen=lensAll.length?Math.round(lensAll.reduce((a,b)=>a+b,0)/lensAll.length):C.len;
+  const spread=Math.max(2,Math.round(sd(gaps)));
+  const last=runs.length?runs[runs.length-1]:null;
+  let next=null,ovu=null; const pred=new Set(), fert=new Set();
+  if(last){
+    next=addDays(last.start,avgCycle);
+    for(let k=0;k<3;k++){ const st=addDays(last.start,avgCycle*(k+1)); for(let i=0;i<avgLen;i++){ const s=addDays(st,i); if(!set.has(s)) pred.add(s); }
+      const ov=addDays(st,-14); if(k===0) ovu=ov; for(let i=-5;i<=1;i++) fert.add(addDays(ov,i)); }
+    // fertile estimate for the current cycle as well
+  }
+  const ovuSet=new Set(); if(last){ for(let k=0;k<3;k++) ovuSet.add(addDays(addDays(last.start,avgCycle*(k+1)),-14)); }
+  return {runs,hist,gaps,avgCycle,avgLen,spread,last,next,ovu,pred,fert,ovuSet,usingDefault:!gaps.length};
+}
+function phaseOf(s,c){
+  // find the run that starts on or before s
+  let r=null, nextStart=null;
+  for(let i=0;i<c.runs.length;i++){ if(c.runs[i].start<=s){ r=c.runs[i]; nextStart=c.runs[i+1]?c.runs[i+1].start:null; } }
+  if(!r) return null;
+  const n=diffDays(r.start,s)+1, L=nextStart?diffDays(r.start,nextStart):c.avgCycle;
+  if(nextStart&&(L<15||L>60)) return null;
+  if(n>L) return null;
+  if(n<=r.len) return 'men';
+  const ov=L-14;
+  if(n>=L-4) return 'pre';
+  if(n>=ov-2&&n<=ov+1) return 'ovu';
+  if(n<ov-2) return 'fol';
+  return 'lut';
 }
 function renderPeriod(){
   const c=cycles(), t=todayStr(), st=$('pstats'); st.replaceChildren();
-  const dayN=c.last&&cur>=c.last?diffDays(c.last,cur)+1:null, toNext=c.next?diffDays(cur,c.next):null;
-  st.append(h('div',{class:'stat',style:'background:var(--surface)'},h('b',null,dayN??'–'),h('span',null,'当前周期第几天')),
-    h('div',{class:'stat',style:'background:var(--surface)'},h('b',null,c.next?fmtShort(c.next):'–'),h('span',null,c.next?(toNext>0?'预计下次（还有 '+toNext+' 天）':toNext===0?'预计今天开始':'预计已过 '+(-toNext)+' 天'):'记录一次后开始预测')),
-    h('div',{class:'stat',style:'background:var(--surface)'},h('b',null,c.avgCycle+' 天'),h('span',null,c.hasGaps?'平均周期（近 6 次）':'平均周期（默认值）')),
-    h('div',{class:'stat',style:'background:var(--surface)'},h('b',null,c.avgLen+' 天'),h('span',null,'平均经期长度')));
+  const dayN=c.last&&cur>=c.last.start?diffDays(c.last.start,cur)+1:null, toNext=c.next?diffDays(cur,c.next):null;
+  const ph=phaseOf(cur,c), phN=ph?PHASES.find(p=>p.k===ph).n:null;
+  const card=(b,s)=>h('div',{class:'stat',style:'background:var(--surface)'},h('b',null,b),h('span',null,s));
+  st.append(
+    card(dayN??'–', dayN?('当前周期第几天'+(phN?' · '+phN:'')):'还没有记录'),
+    card(c.next?fmtShort(addDays(c.next,-c.spread))+'–'+fmtShort(addDays(c.next,c.spread)):'–', c.next?(toNext>0?'预计下次（最可能 '+fmtShort(c.next)+'，还有 '+toNext+' 天）':toNext===0?'最可能今天开始':'比最可能的日子晚了 '+(-toNext)+' 天'):'记录一次后开始预测'),
+    card(c.avgCycle+' 天', c.usingDefault?'周期（用你设置的数）':'平均周期（近 '+c.gaps.length+' 次，越近越重要）'),
+    card(c.avgLen+' 天','平均经期长度'));
+  // calendar
   const [y,m]=calMonth.split('-').map(Number); $('calTitle').textContent=y+'年'+m+'月';
   const cal=$('cal'); cal.replaceChildren(...WD.map(w=>h('div',{class:'wd'},w)));
   const first=new Date(y,m-1,1), nDays=new Date(y,m,0).getDate();
   for(let i=0;i<first.getDay();i++) cal.append(h('button',{class:'out',tabindex:'-1','aria-hidden':'true'}));
   for(let d=1;d<=nDays;d++){ const s=y+'-'+pad(m)+'-'+pad(d), cls=[];
-    if(periodOn(s)) cls.push('per'); else if(c.pred.has(s)) cls.push('pred'); if(s===t) cls.push('today'); if(s===cur) cls.push('sel');
+    if(periodOn(s)) cls.push('per'); else if(c.pred.has(s)) cls.push('pred');
+    if(c.ovuSet.has(s)) cls.push('ovu'); else if(c.fert.has(s)&&!periodOn(s)) cls.push('fert');
+    if(s===t) cls.push('today'); if(s===cur) cls.push('sel');
     cal.append(h('button',{class:cls.join(' '),'aria-label':s,onclick:()=>{ cur=s; renderAll(); }},d)); }
+  // day editor
   const rec=S.period[cur]||{}, pd=$('pday'); pd.replaceChildren(); const on=!!rec.on;
-  pd.append(h('div',{class:'toggle'},h('b',null,fmtShort(cur)+' 在经期'),h('button',{class:'switch'+(on?' on':''),role:'switch','aria-checked':String(on),'aria-label':'这天在经期',onclick:()=>{
-    if(on) delete S.period[cur]; else S.period[cur]={on:true}; save(); renderPeriod(); renderSummary(); }})));
+  const setOn=(v)=>{ const o=S.period[cur]||(S.period[cur]={}); o.on=v; if(!v){ delete o.flow; } if(!o.on&&!(o.sym||[]).length) delete S.period[cur]; save(); renderPeriod(); renderSummary(); };
+  pd.append(h('div',{class:'toggle'},h('b',null,fmtShort(cur)+' 在经期'),h('button',{class:'switch'+(on?' on':''),role:'switch','aria-checked':String(on),'aria-label':'这天在经期',onclick:()=>setOn(!on)})));
+  // quick fill: previous period day within 10 days
+  if(!on){ let back=null; for(let i=1;i<=10;i++){ if(periodOn(addDays(cur,-i))){ back=i; break; } }
+    if(back&&back>1) pd.append(h('button',{class:'chip',style:'margin-top:4px',onclick:()=>{ for(let i=0;i<back;i++){ const s=addDays(cur,-i); S.period[s]=Object.assign(S.period[s]||{},{on:true}); } save(); renderPeriod(); renderSummary(); toast('已补全 '+back+' 天'); }},'把 '+fmtShort(addDays(cur,-back+1))+' 到今天都标成经期')); }
   if(on){ const fl=h('div',{class:'chips'});
     FLOWS.forEach(f=>fl.append(h('button',{class:'chip'+(rec.flow===f?' on':''),onclick:()=>{ rec.flow=rec.flow===f?null:f; save(); renderPeriod(); }},'流量'+f)));
-    const sy=h('div',{class:'chips'});
-    SYMPTOMS.forEach(x=>{ const has=(rec.sym||[]).includes(x); sy.append(h('button',{class:'chip'+(has?' on':''),onclick:()=>{ rec.sym=has?(rec.sym||[]).filter(z=>z!==x):(rec.sym||[]).concat(x); save(); renderPeriod(); }},x)); });
-    pd.append(h('div',{class:'lab'},'流量'),fl,h('div',{class:'lab'},'症状'),sy); }
+    pd.append(h('div',{class:'lab'},'流量'),fl); }
+  const sy=h('div',{class:'chips'});
+  PSYM.forEach(x=>{ const has=(rec.sym||[]).includes(x); sy.append(h('button',{class:'chip'+(has?' on':''),onclick:()=>{ const o=S.period[cur]||(S.period[cur]={on:false}); o.sym=has?(o.sym||[]).filter(z=>z!==x):(o.sym||[]).concat(x); if(!o.on&&!o.sym.length) delete S.period[cur]; save(); renderPeriod(); }},x)); });
+  pd.append(h('div',{class:'lab'},'这天的症状（不在经期也可以记，经前的变化很有用）'),sy);
+  renderCycles(c); renderAnalysis(c); renderKnowledge(c);
+  const C=cfg(); $('cfgCycle').value=C.cycle; $('cfgLen').value=C.len;
+}
+function renderCycles(c){
+  const w=$('pcycles'); w.replaceChildren();
+  if(!c.hist.length){ w.append(h('div',{class:'empty'},c.runs.length?'再记一次经期，就能看到第一次的预测和实际对比。':'还没有记录。可以先在上面补录以前的几次。')); return; }
+  const tb=h('tbody');
+  c.hist.slice().reverse().slice(0,12).forEach(x=>{
+    const d=x.diff, cls=Math.abs(d)<=2?'ontime':d<0?'early':'late';
+    tb.append(h('tr',null,h('td',null,fmtShort(x.start)),h('td',null,x.gap+'天'+(x.valid?'':'?')),h('td',null,x.len+'天'),h('td',null,fmtShort(x.predicted)),h('td',null,fmtShort(x.actual)),
+      h('td',{class:cls},d===0?'准时':d<0?'早'+(-d)+'天':'晚'+d+'天')));
+  });
+  w.append(h('div',{style:'overflow-x:auto'},h('table',{class:'cyc'},h('thead',null,h('tr',null,['开始','周期','经期','预测下次','实际下次','差'].map(x=>h('th',null,x)))),tb)));
+  const ab=c.hist.slice(1).map(x=>Math.abs(x.diff));
+  if(ab.length) w.append(h('p',{class:'hint',style:'margin:8px 0 0'},'预测平均误差 '+(Math.round(ab.reduce((a,b)=>a+b,0)/ab.length*10)/10)+' 天。前后差 2 天以内都很正常，周期本来就会每个月动一动。'));
+}
+function renderAnalysis(c){
+  const w=$('panal'); w.replaceChildren();
+  const ins=(title,body,warn)=>w.append(h('div',{class:'insight'+(warn?' warn':'')},h('b',null,title),body));
+  if(c.gaps.length>=2){
+    const mn=Math.min(...c.gaps), mx=Math.max(...c.gaps), rg=mx-mn;
+    const lvl= rg<8?['规律 ✓','最短 '+mn+' 天、最长 '+mx+' 天，相差 '+rg+' 天。相差不到 8 天都算规律。',false]
+            : rg<20?['有些波动','最短 '+mn+' 天、最长 '+mx+' 天，相差 '+rg+' 天。压力、睡眠、训练量、体重变化、出行都会让周期波动，先多记几个月看看。',false]
+            : ['波动比较大','最短 '+mn+' 天、最长 '+mx+' 天，相差 '+rg+' 天。NHS 的建议是最短和最长相差 20 天以上，就值得找 GP 聊一聊。',true];
+    ins('周期：'+lvl[0],lvl[1],lvl[2]);
+    const out=c.gaps.filter(g=>g<21||g>35);
+    if(out.length) ins('有 '+out.length+' 次周期不在 21–35 天之间','NHS 把间隔短于 21 天或长于 35 天算作不规律。偶尔一次通常不要紧，如果经常这样，或者你的规律突然变了，建议约 GP 看看。',true);
+  } else ins('周期规律','至少需要 3 次经期记录（2 个完整周期）才能判断规律。先在上面补录吧。');
+  const longP=c.runs.filter(r=>r.len>7);
+  if(longP.length) ins('有 '+longP.length+' 次经期超过 7 天','经期持续超过 7 天，是 NHS 和 Cleveland Clinic 都建议看医生的情况之一。',true);
+  // symptoms by phase
+  const symBy={}, scoreBy={};
+  PHASES.forEach(p=>{ symBy[p.k]={}; scoreBy[p.k]=[]; });
+  const from=c.runs.length?c.runs[0].start:null;
+  if(from){ for(let s=from; s<=todayStr(); s=addDays(s,1)){
+    const ph=phaseOf(s,c); if(!ph) continue;
+    ((S.period[s]||{}).sym||[]).forEach(x=>symBy[ph][x]=(symBy[ph][x]||0)+1);
+    const sc=compute(S.days[s]); if(sc) scoreBy[ph].push(sc.total);
+  } }
+  const anySym=PHASES.some(p=>Object.keys(symBy[p.k]).length);
+  w.append(h('div',{class:'lab'},'各阶段最常见的症状'));
+  if(!anySym) w.append(h('p',{class:'hint',style:'margin:4px 0 0'},'在日历上点某一天，就能记当天的症状（不在经期也可以记）。记上一两个月，这里就会按阶段帮你归类。'));
+  else PHASES.forEach(p=>{ const top=Object.entries(symBy[p.k]).sort((a,b)=>b[1]-a[1]).slice(0,3); if(!top.length) return;
+    w.append(h('div',{style:'margin-top:6px;font-size:14px'},h('span',{style:'color:'+p.c+';font-weight:700'},p.n+'　'),top.map(([k,v])=>k+'×'+v).join('　'))); });
+  w.append(h('div',{class:'lab'},'各阶段的平均状态分'));
+  const avgs=PHASES.map(p=>({p,v:scoreBy[p.k].length?Math.round(scoreBy[p.k].reduce((a,b)=>a+b,0)/scoreBy[p.k].length):null,n:scoreBy[p.k].length}));
+  if(avgs.filter(a=>a.n>=2).length<2) w.append(h('p',{class:'hint',style:'margin:4px 0 0'},'每天在「状态」里打分，一两个周期后这里会显示你在哪个阶段状态最好、哪个阶段最容易累。'));
+  else{
+    avgs.forEach(a=>{ if(a.v==null) return; w.append(h('div',{class:'phrow'},h('span',null,a.p.n),h('div',{class:'track'},h('i',{style:'width:'+a.v+'%;background:'+a.p.c})),h('b',null,a.v))); });
+    const ok=avgs.filter(a=>a.n>=2), lo=ok.reduce((x,y)=>y.v<x.v?y:x), hi=ok.reduce((x,y)=>y.v>x.v?y:x);
+    if(hi.v-lo.v>=8) ins('你的规律','「'+hi.p.n+'」平均 '+hi.v+' 分，状态最好；「'+lo.p.n+'」平均 '+lo.v+' 分，最低。可以把难的工作和大重量训练尽量排在状态好的阶段，状态低的阶段给自己留点余地。');
+  }
+}
+function renderKnowledge(c){
+  const w=$('pknow'); w.replaceChildren();
+  const items=[
+    ['正常范围是多少？','NHS 说成年人的周期通常在 21–35 天之间，平均约 28 天，但每个月前后差几天很常见。经期一般持续 2–7 天。只看一次没有意义，要看你自己连续几个月的范围。'],
+    ['为什么预测总是不准？','预测是用你最近几次周期的平均值算的，周期本身每个月就会变动几天，所以这里给的是一个日期范围，不是一个确定的日子。记录越多，范围越窄。'],
+    ['经前（黄体期后段）为什么容易累、烦、长痘？','排卵后孕激素升高，经前激素又快速下降，很多人会在这段时间感到疲劳、情绪波动、胀气、乳房胀痛、食欲增加。规律作息、减少咖啡因和酒精、适度运动通常有帮助；症状严重影响生活的话，可以跟 GP 说说。'],
+    ['训练要不要跟着周期调？','没有必须的规定。比较实用的做法是：看你自己的「各阶段平均状态分」，状态好的阶段安排大重量，状态低的阶段降一点强度，痛经时可以换成轻松的有氧或拉伸。'],
+    ['什么时候该去看 GP？','经常少于 21 天或多于 35 天一次；最短和最长周期相差 20 天以上；连续 3 个月没来；经期超过 7 天；经期之间或同房后出血；量大到每小时要换卫生巾，或者痛到影响正常生活。'],
+    ['排卵日和易孕期准吗？','这里的排卵日只是按「下次经期前 14 天」推算的，周期不规律时误差会很大，**不能用来避孕**。']
+  ];
+  items.forEach(([q,a])=>w.append(h('details',null,h('summary',null,q),h('p',null,a.replace(/\*\*/g,'')))));
+  w.append(h('p',{class:'hint',style:'margin:6px 0 0'},'参考：NHS「Irregular periods」「Periods」页面、Cleveland Clinic。仅供参考，不能代替医生的判断。'));
 }
 $('calPrev').onclick=()=>{ const [y,m]=calMonth.split('-').map(Number); const d=new Date(y,m-2,1); calMonth=d.getFullYear()+'-'+pad(d.getMonth()+1); renderPeriod(); };
 $('calNext').onclick=()=>{ const [y,m]=calMonth.split('-').map(Number); const d=new Date(y,m,1); calMonth=d.getFullYear()+'-'+pad(d.getMonth()+1); renderPeriod(); };
+$('bkAdd').onclick=()=>{ const s=$('bkStart').value, n=Math.min(14,Math.max(1,Number($('bkDays').value)||5)); if(!s){ toast('先选开始日期'); return; }
+  for(let i=0;i<n;i++){ const d=addDays(s,i); S.period[d]=Object.assign(S.period[d]||{},{on:true}); }
+  save(); calMonth=s.slice(0,7); renderPeriod(); toast('已补录 '+fmtShort(s)+' 起 '+n+' 天'); $('bkStart').value=''; };
+['cfgCycle','cfgLen'].forEach(id=>$(id).addEventListener('change',()=>{ S.periodCfg={cycle:Math.min(60,Math.max(18,Number($('cfgCycle').value)||28)),len:Math.min(14,Math.max(1,Number($('cfgLen').value)||5))}; save(); renderPeriod(); }));
+$('aiCopy').onclick=async()=>{
+  const c=cycles(), lines=['我在用一个自己的记录 App 记经期和每日状态（状态分 0–100，越高越好）。请帮我分析：1) 我的周期规律和预测范围；2) 不同阶段的症状和状态有什么规律；3) 有没有值得跟医生说的地方；4) 训练和工作可以怎么按周期安排。数据如下：',''];
+  lines.push('经期记录（开始日期，持续天数）：'+(c.runs.map(r=>r.start+'，'+r.len+'天').join('；')||'无'));
+  lines.push('周期长度（天）：'+(c.hist.map(x=>x.gap).join('、')||'无'));
+  const sy=Object.keys(S.period).filter(s=>(S.period[s].sym||[]).length).sort().slice(-90).map(s=>{ const ph=phaseOf(s,c); return s+(ph?'('+PHASES.find(p=>p.k===ph).n+')':'')+'：'+S.period[s].sym.join('、'); });
+  lines.push('症状记录：'+(sy.join('；')||'无'));
+  const sc=[]; for(let i=89;i>=0;i--){ const s=addDays(todayStr(),-i), v=compute(S.days[s]); if(v){ const ph=phaseOf(s,c); sc.push(s+(ph?'('+PHASES.find(p=>p.k===ph).n+')':'')+' '+v.total); } }
+  lines.push('每日状态分：'+(sc.join('；')||'无'));
+  const dr=Object.keys(S.days).filter(s=>drankOn(s)).sort().slice(-30); if(dr.length) lines.push('喝酒的日子：'+dr.join('、'));
+  const text=lines.join('\n'); const ta=$('aiText'); ta.value=text; ta.style.display='block';
+  let ok=false; try{ await navigator.clipboard.writeText(text); ok=true; }catch(e){ try{ ta.select(); ok=document.execCommand('copy'); }catch(e2){} }
+  toast(ok?'已复制，去 Claude 粘贴就行 🐰':'请长按下面的文字手动复制');
+};
 
 /* ---------- journal ---------- */
 let promptIdx=0, jShow=20;
