@@ -575,6 +575,7 @@ body.haswall .sync{color:var(--ink)}
       <label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">导入备份<input type="file" id="bkImport" accept=".json,application/json" style="display:none"></label>
     </div>
     <p class="hint" id="bkMsg" style="margin:8px 0 0"></p>
+    <div class="row" style="justify-content:space-between;margin-top:18px"><span class="hint" style="margin:0" id="verLabel"></span><button class="chip" id="chkUpd">检查更新</button></div>
   </div>
 </div>
 
@@ -1531,7 +1532,26 @@ document.querySelectorAll('.segtabs button').forEach(b=>b.addEventListener('clic
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMetrics(); renderWeigh(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+const APP_VERSION='v6';
+$('verLabel').textContent='小兔日记 '+APP_VERSION;
+if('serviceWorker' in navigator && location.protocol==='https:'){
+  const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(hadCtrl&&!reloaded){ reloaded=true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+}
+$('chkUpd').onclick=async()=>{
+  $('chkUpd').textContent='检查中…';
+  try{
+    const txt=await (await fetch('./index.html?t='+Date.now(),{cache:'no-store'})).text();
+    const m=/APP_VERSION='([^']+)'/.exec(txt), latest=m?m[1]:null;
+    if(latest&&latest!==APP_VERSION){
+      toast('发现新版本 '+latest+'，正在更新…');
+      if(navigator.serviceWorker){ const r=await navigator.serviceWorker.getRegistration(); if(r) await r.update(); }
+      if(window.caches){ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }
+      setTimeout(()=>location.reload(),600);
+    } else { toast('已经是最新版本 '+APP_VERSION+' ✓'); $('chkUpd').textContent='检查更新'; }
+  }catch(e){ toast('没连上网络，稍后再试'); $('chkUpd').textContent='检查更新'; }
+};
 })();
 </script>
 </body>
