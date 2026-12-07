@@ -268,6 +268,32 @@ details.mdet summary{font-size:13px;color:var(--accent);margin-top:8px;cursor:po
 #repOv .sc{flex:1;overflow:auto;width:100%;display:flex;justify-content:center}
 #repOv img{width:100%;max-width:540px;height:auto;align-self:flex-start;border-radius:10px}
 #repOv p{color:#fff;margin:0;font-size:13px}
+.moodgrp{font-size:12px;color:var(--muted);margin:10px 0 4px}
+.moodgrid{display:flex;flex-wrap:wrap;gap:6px}
+.moodgrid button{border:0;background:var(--bg);border-radius:999px;padding:5px 10px 5px 6px;font-size:13px;display:inline-flex;align-items:center;gap:4px;transition:transform .1s}
+.moodgrid button span{font-size:18px;line-height:1}
+.moodgrid button.on{background:var(--accent);color:#fff;transform:scale(1.04)}
+.moodmore{border:0;background:none;color:var(--accent);font-size:13px;margin-top:6px;padding:0}
+.jday{background:var(--surface);border-radius:20px;margin-bottom:10px;box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 8%,transparent);overflow:hidden}
+.jday-h{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:14px 16px;text-align:left}
+.jday-h .d{font-weight:700;font-size:15px}
+.jday-h .m{font-size:12px;color:var(--muted)}
+.jday-h .em{margin-left:auto;font-size:18px;letter-spacing:1px;white-space:nowrap;overflow:hidden;max-width:45%;text-overflow:ellipsis}
+.jday-h .ar{color:var(--muted);transition:transform .2s;flex:none}
+.jday.open .jday-h .ar{transform:rotate(180deg)}
+.jday-b{display:none;padding:0 12px 12px;border-top:1px dashed var(--line)}
+.jday.open .jday-b{display:block}
+.tl{position:relative;margin-top:10px;padding-left:14px}
+.tl::before{content:"";position:absolute;left:21px;top:6px;bottom:6px;width:2px;background:var(--line);border-radius:2px}
+.tl .jitem{margin-bottom:8px;background:var(--bg)}
+.ins{position:relative;padding:12px 38px 12px 14px;border-radius:16px;background:var(--bg);margin-top:8px}
+.ins p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.ins .meta{font-size:12px;color:var(--muted)}
+.ins .tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;background:var(--soft);color:var(--accent);margin-right:6px}
+.ins .x{position:absolute;right:8px;top:8px;width:26px;height:26px;border:0;border-radius:50%;background:var(--surface);color:var(--muted)}
+.ins .pin{position:absolute;right:38px;top:8px;width:26px;height:26px;border:0;border-radius:50%;background:none;font-size:14px;opacity:.5}
+.ins.pinned{outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.ins.pinned .pin{opacity:1}
 .jtoday{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .jitem{position:relative;background:var(--surface);border-radius:16px;padding:10px 40px 10px 48px}
 .jitem .stk{position:absolute;left:12px;top:10px;font-size:24px}
@@ -575,17 +601,28 @@ body.haswall .sync{color:var(--ink)}
 
   <!-- JOURNAL -->
   <section class="tab" id="tab-journal">
-    <h2>📔 想对自己说的话</h2>
+    <h2>🌈 此刻的心情 / 状态</h2>
     <div class="panel">
       <div class="prompt" id="jPrompt"></div>
-      <div class="stickers" id="stickers"></div>
-      <div class="jwhen">🕒 <span id="jDate"></span><input type="time" id="jTime" aria-label="时间"></div>
-      <textarea class="paper" id="jText" placeholder="想到什么就写一条，一天写多少条都行～"></textarea>
+      <div id="moodPick"></div>
+      <div class="jwhen" style="margin-top:10px">🕒 <span id="jDate"></span><input type="time" id="jTime" aria-label="时间"></div>
+      <textarea class="paper" id="jText" placeholder="现在怎么样？想到什么就写一条，一天写多少条都行～"></textarea>
       <div class="row" style="justify-content:space-between;gap:8px"><span class="hint" style="margin:0" id="jCount"></span><span class="row" style="gap:6px"><button class="chip" id="jShuffle">换个问题 🎲</button><button class="btn" id="jAdd" style="min-height:36px">记下这条 ✍️</button></span></div>
     </div>
-    <div class="jtoday" id="jToday"></div>
-    <h2>🗂️ 以前写的</h2>
-    <div id="jList"></div>
+
+    <h2>💡 随手记 · 感悟</h2>
+    <div class="panel">
+      <p class="hint">对自己的认识、想通的道理、想提醒自己的话。不分日子，一直放在这里。</p>
+      <div class="chips" id="insTags" style="margin-bottom:8px"></div>
+      <textarea id="insText" placeholder="比如：我其实是 study hard, play hard 的人，这样挺好。" style="min-height:64px"></textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="insAdd" style="min-height:36px">存下来 💡</button></div>
+      <div class="chips" id="insFilter" style="margin-top:12px"></div>
+      <div id="insList"></div>
+    </div>
+
+    <h2>🗓️ 每天的时间线</h2>
+    <p class="hint">点日期展开当天的每一条记录。</p>
+    <div id="jDays"></div>
   </section>
 
   <!-- LIST -->
@@ -706,7 +743,7 @@ const nowHM = () => { const d=new Date(); return pad(d.getHours())+':'+pad(d.get
 /* ---------- state & storage ---------- */
 const LS_KEY = 'yu-daily-tracker-v1';
 let S = blank();
-function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null, periodCfg:null, dietTarget:null, supp:null}; }
+function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null, periodCfg:null, dietTarget:null, supp:null, insights:[]}; }
 function merge(o){ const b=blank(); if(o&&typeof o==='object'){ for(const k in b){ if(o[k]!==undefined) b[k]=o[k]; } } return b; }
 let col=null, assets=null, saveTimer=null, idb=null;
 const syncEl=document.getElementById('sync');
@@ -1697,58 +1734,97 @@ $('aiCopy').onclick=async()=>{
 };
 
 /* ---------- journal ---------- */
-let promptIdx=0, jShow=20;
+const MOODS=[
+  {g:'开心',items:[['😄','开心'],['🥰','幸福'],['😌','满足'],['🤩','兴奋'],['🥳','有成就感'],['😎','自信'],['🙏','感恩'],['🫶','被爱'],['😋','嘴馋'],['🤭','偷乐']]},
+  {g:'平静',items:[['🙂','还行'],['😶','平静'],['🧘','放松'],['🤓','专注'],['🔥','有动力'],['💪','元气满满'],['🤔','在思考'],['🌱','有希望'],['🧸','想被抱抱'],['🏠','想家']]},
+  {g:'低落',items:[['😩','累'],['😴','困'],['😰','焦虑'],['😤','烦躁'],['😢','难过'],['🥺','委屈'],['😠','生气'],['😵‍💫','迷茫'],['🫠','崩溃边缘'],['😑','无聊'],['🥲','压力大'],['😔','孤单']]},
+  {g:'身体',items:[['🤒','不舒服'],['🤕','头疼'],['🥵','热'],['🥶','冷'],['🍽️','饿了'],['🤰','肚子不舒服'],['🌸','经期'],['🏋️','练完很爽']]}
+];
+const MOOD_NAME={}; MOODS.forEach(g=>g.items.forEach(([e,n])=>MOOD_NAME[e]=n));
+const INS_TAGS=['感悟','认识自己','提醒自己','目标','开心的事'];
+let promptIdx=0, jPicked=[], moodAll=false, jOpen=new Set([]), insTag='感悟', insFilter='全部', insShow=10;
 function promptFor(s){ let n=0; for(const ch of s) n=(n*31+ch.charCodeAt(0))%9973; return (n+promptIdx)%PROMPTS.length; }
-// 旧数据（一天一条 note）自动变成第一条记录
 function notesOf(s){ const d=S.days[s]; if(!d) return [];
   if(d.note){ d.notes=d.notes||[]; d.notes.unshift({id:uid(),t:'',text:d.note,sticker:d.sticker||null}); delete d.note; save(); }
   return d.notes||[]; }
+const moodsOfNote=n=>n.moods&&n.moods.length?n.moods:(n.sticker?[n.sticker]:[]);
 let jTimeTouched=false;
-const jDateLabel = s => { const d=parse(s); return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+WD[d.getDay()]; };
-function jCountText(){ const v=$('jText').value, n=notesOf(cur).length; return (v.length?v.length+' 字　':'')+(n?'今天写了 '+n+' 条':'可写可不写'); }
+const jDateLabel=s=>{ const d=parse(s); return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+WD[d.getDay()]; };
+function jCountText(){ const v=$('jText').value, n=notesOf(cur).length; return (v.length?v.length+' 字　':'')+(n?'这天写了 '+n+' 条':'可写可不写'); }
+function renderMoodPick(){
+  const w=$('moodPick'); w.replaceChildren();
+  const groups=moodAll?MOODS:MOODS.map(g=>({g:g.g,items:g.items.slice(0,6)}));
+  groups.forEach(g=>{ w.append(h('div',{class:'moodgrp'},g.g));
+    const grid=h('div',{class:'moodgrid'});
+    g.items.forEach(([e,n])=>grid.append(h('button',{class:jPicked.includes(e)?'on':'','aria-label':n,onclick:()=>{ jPicked=jPicked.includes(e)?jPicked.filter(x=>x!==e):jPicked.concat(e).slice(-3); renderMoodPick(); }},h('span',null,e),n)));
+    w.append(grid); });
+  w.append(h('button',{class:'moodmore',onclick:()=>{ moodAll=!moodAll; renderMoodPick(); }},moodAll?'收起':'更多心情 ▾'));
+  if(jPicked.length) w.append(h('div',{class:'hint',style:'margin:6px 0 0'},'已选：'+jPicked.map(e=>e+(MOOD_NAME[e]||'')).join('、')+'（最多 3 个）'));
+}
 function renderJournal(){
   if(renderJournal._d!==cur){ jTimeTouched=false; renderJournal._d=cur; }
   const d=S.days[cur]||{};
   $('jPrompt').textContent='✏️ '+PROMPTS[promptFor(cur)];
-  const st=$('stickers'); st.replaceChildren();
-  STICKERS.forEach(x=>st.append(h('button',{class:d.sticker===x?'on':'','aria-label':'贴纸 '+x,onclick:()=>{ const o=dayObj(); o.sticker=o.sticker===x?null:x; cleanDay(cur); save(); renderJournal(); }},x)));
+  renderMoodPick();
   const ta=$('jText'); if(document.activeElement!==ta) ta.value=d.draft||'';
   $('jDate').textContent=jDateLabel(cur);
   if(!jTimeTouched) $('jTime').value=cur===todayStr()?nowHM():'';
   $('jCount').textContent=jCountText();
-  renderJToday(); renderJList();
-}
-function renderJToday(){
-  const wrap=$('jToday'); wrap.replaceChildren();
-  const ns=notesOf(cur).slice().reverse();
-  ns.forEach(n=>wrap.append(h('div',{class:'jitem'},h('span',{class:'stk'},n.sticker||'📝'),
-    (()=>{ const ti=h('input',{type:'time',value:n.t||'','aria-label':'修改时间'});
-      ti.addEventListener('change',()=>{ n.t=ti.value; save(); renderJToday(); renderJList(); });
-      return h('div',{class:'tm'},jDateLabel(cur),ti); })(), h('p',null,n.text),
-    h('button',{class:'x','aria-label':'删除这条',onclick:()=>{ const o=dayObj(); o.notes=(o.notes||[]).filter(x=>x.id!==n.id); if(!o.notes.length) delete o.notes; cleanDay(cur); save(); renderJournal(); }},'×'))));
+  renderInsights(); renderJDays();
 }
 function addNote(){
-  const ta=$('jText'), tx=ta.value.trim(); if(!tx) return;
+  const ta=$('jText'), tx=ta.value.trim(); if(!tx&&!jPicked.length){ toast('选个心情或写点什么吧'); return; }
   const o=dayObj(); notesOf(cur); o.notes=o.notes||[];
-  o.notes.push({id:uid(),t:$('jTime').value||(cur===todayStr()?nowHM():''),text:tx,sticker:o.sticker||null});
+  o.notes.push({id:uid(),t:$('jTime').value||(cur===todayStr()?nowHM():''),text:tx,moods:jPicked.slice(),sticker:jPicked[0]||null});
   o.notes.sort((a,b)=>(a.t||'')<(b.t||'')?-1:(a.t||'')>(b.t||'')?1:0);
-  delete o.draft; ta.value=''; jTimeTouched=false; save(); renderJournal(); toast('记下了 📝');
+  delete o.draft; ta.value=''; jPicked=[]; jTimeTouched=false; jOpen.add(cur); save(); renderJournal(); toast('记下了 📝');
 }
 $('jText').addEventListener('input',e=>{ const o=dayObj(); if(e.target.value) o.draft=e.target.value; else delete o.draft; cleanDay(cur); save(); $('jCount').textContent=jCountText(); });
 $('jAdd').onclick=addNote;
 $('jTime').addEventListener('change',()=>{ jTimeTouched=!!$('jTime').value; });
 $('jText').addEventListener('focus',()=>{ if(!jTimeTouched&&cur===todayStr()) $('jTime').value=nowHM(); });
 $('jShuffle').onclick=()=>{ promptIdx++; $('jPrompt').textContent='✏️ '+PROMPTS[promptFor(cur)]; };
-function renderJList(){
-  const wrap=$('jList'); wrap.replaceChildren();
-  const ds=Object.keys(S.days).filter(s=>s!==cur&&S.days[s]&&(S.days[s].note||(S.days[s].notes||[]).length||S.days[s].sticker)).sort().reverse();
-  if(!ds.length){ wrap.append(h('div',{class:'panel empty'},'这里会出现你以前写下的话 🌱')); return; }
-  ds.slice(0,jShow).forEach(s=>{ const d=S.days[s], c=compute(d), ns=notesOf(s);
-    wrap.append(h('div',{class:'panel entry',onclick:()=>setDate(s),style:'cursor:pointer'},h('span',{class:'stk'},d.sticker||(ns[0]&&ns[0].sticker)||'📝'),
-      h('div',{class:'meta'},parse(s).getFullYear()+'年'+fmtShort(s)+' 周'+WD[parse(s).getDay()], c?h('span',{class:'scorepill',style:'background:'+verdict(c).col},c.total):null, drankOn(s)?' 🍷':'', ns.length>1?'　'+ns.length+' 条':''),
-      ns.map(n=>h('p',{class:'sub'},n.t?h('span',{class:'tm'},n.t):null,(n.sticker&&n.sticker!==d.sticker?n.sticker+' ':'')+n.text)))); });
-  if(ds.length>jShow) wrap.append(h('button',{class:'btn ghost',style:'width:100%',onclick:()=>{ jShow+=20; renderJList(); }},'再看更多'));
+function renderJDays(){
+  const wrap=$('jDays'); wrap.replaceChildren();
+  const ds=Object.keys(S.days).filter(s=>S.days[s]&&(S.days[s].note||(S.days[s].notes||[]).length)).sort().reverse();
+  if(!ds.length){ wrap.append(h('div',{class:'panel empty'},'写下第一条，这里就会出现你的时间线 🌱')); return; }
+  ds.slice(0,60).forEach(s=>{
+    const ns=notesOf(s), c=compute(S.days[s]), ems=[]; ns.forEach(n=>moodsOfNote(n).forEach(e=>{ if(!ems.includes(e)) ems.push(e); }));
+    const card=h('div',{class:'jday'+(jOpen.has(s)?' open':'')});
+    const head=h('button',{class:'jday-h','aria-expanded':String(jOpen.has(s)),onclick:()=>{ jOpen.has(s)?jOpen.delete(s):jOpen.add(s); card.classList.toggle('open'); head.setAttribute('aria-expanded',String(jOpen.has(s))); }},
+      h('div',null,h('div',{class:'d'},(s===todayStr()?'今天 · ':'')+(parse(s).getFullYear()!==parse(todayStr()).getFullYear()?parse(s).getFullYear()+'年':'')+(parse(s).getMonth()+1)+'月'+parse(s).getDate()+'日 周'+WD[parse(s).getDay()]),
+        h('div',{class:'m'},ns.length+' 条',c?h('span',{class:'scorepill',style:'background:'+verdict(c).col},c.total):null,drankOn(s)?' 🍷':'')),
+      h('span',{class:'em'},ems.join('')||'📝'),h('span',{class:'ar'},'▾'));
+    const body=h('div',{class:'jday-b'}), tl=h('div',{class:'tl'});
+    ns.slice().reverse().forEach(n=>{ const mm=moodsOfNote(n);
+      const ti=h('input',{type:'time',value:n.t||'','aria-label':'修改时间'});
+      ti.addEventListener('change',()=>{ n.t=ti.value; const o=S.days[s]; o.notes.sort((a,b)=>(a.t||'')<(b.t||'')?-1:(a.t||'')>(b.t||'')?1:0); save(); renderJDays(); });
+      tl.append(h('div',{class:'jitem'},h('span',{class:'stk'},mm[0]||'📝'),
+        h('div',{class:'tm'},ti,mm.length?h('span',{style:'color:var(--muted);font-weight:400;font-family:var(--sans)'},mm.map(e=>e+(MOOD_NAME[e]||'')).join(' ')):null),
+        n.text?h('p',null,n.text):null,
+        h('button',{class:'x','aria-label':'删除这条',onclick:()=>{ if(jDelArm!==n.id){ jDelArm=n.id; toast('再点一次 × 删除这条'); setTimeout(()=>{ if(jDelArm===n.id) jDelArm=null; },3000); return; } jDelArm=null; const o=S.days[s]; o.notes=(o.notes||[]).filter(x=>x.id!==n.id); if(!o.notes.length) delete o.notes; cleanDay(s); save(); renderJournal(); }},'×'))); });
+    body.append(tl);
+    if(s!==cur) body.append(h('button',{class:'chip',style:'margin:4px 0 0 14px',onclick:()=>setDate(s)},'切换到这天，再补一条'));
+    card.append(head,body); wrap.append(card);
+  });
 }
+let jDelArm=null, insDelArm=null;
+function renderInsights(){
+  const tg=$('insTags'); tg.replaceChildren(...INS_TAGS.map(x=>h('button',{class:'chip'+(insTag===x?' on':''),onclick:()=>{ insTag=x; renderInsights(); }},x)));
+  const list=S.insights||[];
+  const used=['全部',...INS_TAGS.filter(x=>list.some(i=>i.tag===x))];
+  $('insFilter').replaceChildren(...(list.length>2?used.map(x=>h('button',{class:'chip'+(insFilter===x?' on':''),style:insFilter===x?'':'background:var(--surface)',onclick:()=>{ insFilter=x; insShow=10; renderInsights(); }},x)):[]));
+  const w=$('insList'); w.replaceChildren();
+  const show=list.filter(i=>insFilter==='全部'||i.tag===insFilter).slice().sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.created-a.created);
+  if(!list.length){ w.append(h('div',{class:'empty'},'这里会一直留着你写给自己的话 💡')); return; }
+  show.slice(0,insShow).forEach(i=>w.append(h('div',{class:'ins'+(i.pin?' pinned':'')},
+    h('div',{class:'meta'},h('span',{class:'tag'},i.tag),i.date?fmtShort(i.date)+(parse(i.date).getFullYear()!==parse(todayStr()).getFullYear()?' '+parse(i.date).getFullYear():''):''),
+    h('p',null,i.text),
+    h('button',{class:'pin','aria-label':i.pin?'取消置顶':'置顶',onclick:()=>{ i.pin=!i.pin; save(); renderInsights(); }},'📌'),
+    h('button',{class:'x','aria-label':'删除',onclick:()=>{ if(insDelArm!==i.id){ insDelArm=i.id; toast('再点一次 × 删除'); setTimeout(()=>{ if(insDelArm===i.id) insDelArm=null; },3000); return; } insDelArm=null; S.insights=S.insights.filter(x=>x.id!==i.id); save(); renderInsights(); }},'×'))));
+  if(show.length>insShow) w.append(h('button',{class:'btn ghost',style:'width:100%;margin-top:8px',onclick:()=>{ insShow+=10; renderInsights(); }},'再看更多（还有 '+(show.length-insShow)+' 条）'));
+}
+$('insAdd').onclick=()=>{ const tx=$('insText').value.trim(); if(!tx) return; S.insights=S.insights||[]; S.insights.push({id:uid(),text:tx,tag:insTag,date:todayStr(),created:Date.now()}); $('insText').value=''; save(); renderInsights(); toast('存好了 💡'); };
 
 /* ---------- todos ---------- */
 function renderTodos(){
@@ -1962,7 +2038,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v14';
+const APP_VERSION='v15';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
