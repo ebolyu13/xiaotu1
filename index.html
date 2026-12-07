@@ -252,6 +252,21 @@ details.mdet summary{font-size:13px;color:var(--accent);margin-top:8px;cursor:po
 .entry .stk{position:absolute;left:12px;top:12px;font-size:30px}
 .entry .meta{font-size:12px;color:var(--muted)}
 .entry p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rep-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.rep-head b{font-family:var(--cute);font-size:18px;font-weight:400}
+.rep-meal{border-top:1px solid var(--line);padding:14px 0}
+.rep-meal:first-of-type{border-top:0;padding-top:4px}
+.rep-ph{display:grid;gap:8px;grid-template-columns:1fr;margin:8px 0}
+.rep-ph.two{grid-template-columns:1fr 1fr}
+.rep-ph img{width:100%;max-height:420px;object-fit:cover;border-radius:16px;display:block;cursor:zoom-in}
+.rep-cap{white-space:pre-wrap;font-size:14px;line-height:1.6;background:var(--bg);border-radius:14px;padding:10px 12px;margin-top:6px;overflow-wrap:anywhere}
+.rep-cap.en{color:var(--muted)}
+.rep-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#repOv{position:fixed;inset:0;z-index:60;background:rgba(10,10,25,.88);display:none;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);gap:10px}
+#repOv.on{display:flex}
+#repOv .sc{flex:1;overflow:auto;width:100%;display:flex;justify-content:center}
+#repOv img{width:100%;max-width:540px;height:auto;align-self:flex-start;border-radius:10px}
+#repOv p{color:#fff;margin:0;font-size:13px}
 .jtoday{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .jitem{position:relative;background:var(--surface);border-radius:16px;padding:10px 40px 10px 48px}
 .jitem .stk{position:absolute;left:12px;top:10px;font-size:24px}
@@ -485,6 +500,7 @@ body.haswall .sync{color:var(--ink)}
     <h2>💊 每日营养</h2>
     <div class="panel" id="supp"></div>
     <div class="panel" id="meals"></div>
+    <div id="repOv"><p>长按图片可以保存，或者点「分享」直接发给教练</p><div class="sc"><img id="repImg" alt="饮食报告图片"></div><div class="row" style="gap:8px"><button class="btn" id="repShare">分享</button><button class="btn ghost" id="repClose" style="background:#fff">关闭</button></div></div>
     <p class="hint" id="mealHint"></p>
     <h2>📈 减脂分析</h2>
     <div class="segtabs" id="fatRange" style="margin-top:0"><button data-r="7" class="on">最近 7 天</button><button data-r="14">14 天</button><button data-r="28">28 天</button></div>
@@ -1040,7 +1056,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') lb.classList.remov
 const MEALS=[{k:'b',name:'早餐',e:'🥐',def:'08:30'},{k:'l',name:'午餐',e:'🍜',def:'12:30'},{k:'d',name:'晚餐',e:'🍲',def:'18:30'},{k:'s',name:'加餐',e:'🍓',def:''}];
 function mealRec(k){ const d=S.meals[cur]||(S.meals[cur]={}); return d[k]||(d[k]={photos:[],note:'',time:''}); }
 function stampTime(k){ const r=mealRec(k); if(!r.time && cur===todayStr()) r.time=nowHM(); }
-function cleanMeals(){ const d=S.meals[cur]; if(!d) return; for(const k in d){ const r=d[k]; if(!(r.photos||[]).length&&!r.note&&!r.time&&r.p==null&&r.v==null&&!r.c&&!r.f&&!(r.tags||[]).length&&!r.kcal&&!r.pg) delete d[k]; } if(!Object.keys(d).length) delete S.meals[cur]; }
+function cleanMeals(){ const d=S.meals[cur]; if(!d) return; for(const k in d){ const r=d[k]; if(!(r.photos||[]).length&&!r.note&&!r.noteEn&&!r.time&&r.p==null&&r.v==null&&!r.c&&!r.f&&!(r.tags||[]).length&&!r.kcal&&!r.pg) delete d[k]; } if(!Object.keys(d).length) delete S.meals[cur]; }
 async function addPhotos(k,files,statusEl){
   for(const f of files){ if(!f.type.startsWith('image/')) continue; statusEl.textContent='处理中…';
     try{ if(assets){ const blob=await shrink(f,1400,0.82); const r=await assets.upload(blob,{contentType:'image/jpeg'}); mealRec(k).photos.push({id:r.id}); }
@@ -1052,8 +1068,11 @@ async function addPhotos(k,files,statusEl){
 function renderMealStrip(){ const st=$('mstrip'); st.replaceChildren();
   for(let i=6;i>=0;i--){ const s=addDays(cur,-i), d=S.meals[s]||{}, n=MEALS.filter(m=>d[m.k]).length;
     st.append(h('button',{class:i===0?'sel':'',onclick:()=>setDate(s)},'周'+WD[parse(s).getDay()],h('b',null,parse(s).getDate()),h('i',null,n?'●'.repeat(n):'○'))); } }
+let mealEditDate=null;
 function renderMeals(){
   const wrap=$('meals'); wrap.replaceChildren(); const day=S.meals[cur]||{};
+  if(cur!==todayStr()&&mealEditDate!==cur&&MEALS.some(m=>day[m.k])){ renderMealReport(wrap,day); return; }
+  if(cur!==todayStr()&&MEALS.some(m=>day[m.k])) wrap.append(h('div',{class:'rep-head'},h('b',null,'✏️ 正在编辑 '+fmtShort(cur)),h('button',{class:'btn',style:'min-height:36px',onclick:()=>{ mealEditDate=null; renderMeals(); }},'完成，看报告')));
   for(const m of MEALS){
     const r=day[m.k]||{photos:[],note:'',time:''};
     const grid=h('div',{class:'photos'});
@@ -1073,11 +1092,99 @@ function renderMeals(){
     const nowBtn=h('button',{class:'chip',onclick:()=>{ const v=cur===todayStr()?nowHM():m.def||nowHM(); mealRec(m.k).time=v; tm.value=v; save('meals'); renderMealStrip(); }},cur===todayStr()?'现在':'常用时间');
     const note=h('input',{type:'text',placeholder:'吃了什么（可选）',value:r.note||''});
     note.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.note=note.value; if(note.value&&!rec.time&&cur===todayStr()){ rec.time=nowHM(); tm.value=rec.time; } cleanMeals(); save('meals'); renderMealStrip(); });
-    wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note,mealDetails(m,r)));
+    let noteEn=null;
+    if(cur!==todayStr()){ noteEn=h('input',{type:'text',placeholder:'英文说明，给教练看（可选，不填就用中文）',value:r.noteEn||'',style:'margin-top:6px'});
+      noteEn.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.noteEn=noteEn.value; cleanMeals(); save('meals'); }); }
+    wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note,noteEn,mealDetails(m,r)));
   }
   const times=MEALS.map(m=>day[m.k]&&day[m.k].time).filter(Boolean).sort();
   $('mealHint').textContent=(times.length>=2?'今天第一餐 '+times[0]+'，最后一餐 '+times[times.length-1]+'。':'')+(assets?'照片保存在这部手机上。拍照时会自动记下时间。':col?'当前账号下不能上传照片，只能写文字。':'现在是本机模式：照片压缩后存在这台设备上。');
 }
+
+/* ---------- meal report (past days) ---------- */
+const MEAL_EN={b:'Breakfast',l:'Lunch',d:'Dinner',s:'Snack'};
+const MD_EN={p:{n:'Protein',o:{'0':'none','1':'a little','2':'enough (~1 palm)'}},v:{n:'Veg',o:{'0':'none','1':'some','2':'half the plate+'}},
+  c:{n:'Carbs',o:{none:'none',whole:'whole grain / potato',refined:'white rice / noodles / bread'}},f:{n:'Fullness',o:{hungry:'still hungry',ok:'just right',stuffed:'too full'}}};
+const TAG_EN={'油炸/重油':'fried / oily','甜食/甜饮':'sweets / sugary drink','外卖/餐厅':'takeout / restaurant','自己做':'home-cooked','奶茶/咖啡加糖':'milk tea / sweetened coffee','零食':'snacks'};
+const MON_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], WD_EN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const repDateZh=s=>{ const d=parse(s); return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+WD[d.getDay()]; };
+const repDateEn=s=>{ const d=parse(s); return WD_EN[d.getDay()]+', '+d.getDate()+' '+MON_EN[d.getMonth()]+' '+d.getFullYear(); };
+function capZh(m,r){ const L=[m.e+' '+m.name+(r.time?' · '+r.time:'')];
+  if(r.note) L.push('吃了：'+r.note);
+  const det=[]; for(const k in MD){ if(r[k]!=null&&r[k]!==''){ const o=MD[k].o.find(([v])=>v===String(r[k])); if(o) det.push(MD[k].n+'：'+o[1]); } } if(det.length) L.push(det.join(' · '));
+  if((r.tags||[]).length) L.push('标签：'+r.tags.join('、'));
+  const est=[]; if(r.kcal) est.push('约 '+r.kcal+' 千卡'); if(r.pg) est.push(r.pg+' 克蛋白质'); if(est.length) L.push('估计：'+est.join(' · '));
+  return L.join('\n'); }
+function capEn(m,r){ const L=[m.e+' '+MEAL_EN[m.k]+(r.time?' · '+r.time:'')];
+  const fd=r.noteEn||r.note; if(fd) L.push('Food: '+fd);
+  const det=[]; for(const k in MD_EN){ if(r[k]!=null&&r[k]!==''){ const v=MD_EN[k].o[String(r[k])]; if(v) det.push(MD_EN[k].n+': '+v); } } if(det.length) L.push(det.join(' · '));
+  if((r.tags||[]).length) L.push('Tags: '+r.tags.map(t=>TAG_EN[t]||t).join(', '));
+  const est=[]; if(r.kcal) est.push('~'+r.kcal+' kcal'); if(r.pg) est.push(r.pg+' g protein'); if(est.length) L.push('Estimate: '+est.join(' · '));
+  return L.join('\n'); }
+function dayExtras(s){ const zh=[],en=[]; const w=(S.days[s]||{}).water; if(w){ zh.push('💧 喝水 '+w+' 杯'); en.push('💧 Water: '+w+' cups'); }
+  if(drankOn(s)){ const dr=S.days[s].drink; const DK={beer:'beer',wine:'wine',spirit:'spirits',cocktail:'cocktail'}; zh.push('🍷 喝了酒：'+drinkLabel(dr)+(dr.time?'，'+dr.time:'')); en.push('🍷 Alcohol: '+(dr.cups||'')+' drink(s)'+(dr.kind&&DK[dr.kind]?' ('+DK[dr.kind]+')':'')+(dr.time?', '+dr.time:'')); }
+  return {zh,en}; }
+function dayText(s,lang){ const day=S.meals[s]||{}, ex=dayExtras(s);
+  const L=[lang==='zh'?repDateZh(s)+' 饮食记录':'Food log — '+repDateEn(s),''];
+  MEALS.forEach(m=>{ const r=day[m.k]; if(r){ L.push(lang==='zh'?capZh(m,r):capEn(m,r)); L.push(''); } });
+  (lang==='zh'?ex.zh:ex.en).forEach(x=>L.push(x)); return L.join('\n').trim(); }
+async function copyText(t,msg){ let ok=false; try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ try{ const ta=h('textarea',null,t); document.body.append(ta); ta.select(); ok=document.execCommand('copy'); ta.remove(); }catch(e2){} } toast(ok?msg:'复制失败，请长按文字手动复制'); }
+function renderMealReport(wrap,day){
+  wrap.append(h('div',{class:'rep-head'},h('div',null,h('b',null,'📋 '+repDateZh(cur)),h('div',{class:'hint',style:'margin:0'},repDateEn(cur))),
+    h('button',{class:'chip',onclick:()=>{ mealEditDate=cur; renderMeals(); }},'✏️ 编辑')));
+  MEALS.forEach(m=>{ const r=day[m.k]; if(!r) return;
+    const ps=(r.photos||[]).map(photoSrc).filter(Boolean);
+    const box=h('div',{class:'rep-meal'});
+    if(ps.length) box.append(h('div',{class:'rep-ph'+(ps.length>1?' two':'')},ps.map(src=>h('img',{src,alt:m.name+'照片',loading:'lazy',onclick:()=>openLB(src)}))));
+    box.append(h('div',{class:'rep-cap'},capZh(m,r)),h('div',{class:'rep-cap en'},capEn(m,r)));
+    wrap.append(box); });
+  const ex=dayExtras(cur); if(ex.zh.length) wrap.append(h('div',{class:'rep-cap',style:'margin-top:0'},ex.zh.join('\n')+'\n'+ex.en.join('\n')));
+  wrap.append(h('div',{class:'rep-acts'},
+    h('button',{class:'btn',onclick:()=>makeReportImage(cur)},'🖼️ 生成图片'),
+    h('button',{class:'chip',onclick:()=>copyText(dayText(cur,'zh'),'中文已复制 ✓')},'复制中文'),
+    h('button',{class:'chip',onclick:()=>copyText(dayText(cur,'en'),'English copied ✓')},'Copy English')));
+}
+function loadImg(src){ return new Promise(res=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; }); }
+function wrapLines(ctx,text,maxW){ const out=[]; text.split('\n').forEach(par=>{ let line='';
+  const tokens=par.match(/[A-Za-z0-9.,:;!?'"()~+\-\/%]+\s*|\s+|./gu)||[''];
+  tokens.forEach(t=>{ const test=line+t; if(ctx.measureText(test).width>maxW&&line){ out.push(line.trimEnd()); line=t.trimStart(); } else line=test; });
+  out.push(line); }); return out; }
+let repBlob=null;
+async function makeReportImage(s){
+  toast('正在生成图片…');
+  const day=S.meals[s]||{}, W=1080, P=56, CW=W-2*P, F='"Noto Sans SC","PingFang SC",system-ui,sans-serif';
+  const meas=document.createElement('canvas').getContext('2d');
+  const blocks=[];
+  for(const m of MEALS){ const r=day[m.k]; if(!r) continue;
+    const ims=(await Promise.all((r.photos||[]).map(photoSrc).filter(Boolean).map(loadImg))).filter(Boolean);
+    meas.font='500 34px '+F; const zh=wrapLines(meas,capZh(m,r),CW-48);
+    meas.font='30px '+F; const en=wrapLines(meas,capEn(m,r),CW-48);
+    blocks.push({ims,zh,en}); }
+  const ex=dayExtras(s);
+  const phH=im=>Math.min(1100,Math.round(CW*im.height/im.width));
+  let H=P+150;
+  blocks.forEach(b=>{ b.ims.forEach(im=>H+=phH(im)+20); H+=24+b.zh.length*50+16+b.en.length*44+24+40; });
+  if(ex.zh.length) H+=ex.zh.length*48+ex.en.length*44+40;
+  H+=P;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  c.fillStyle='#F6F4FF'; c.fillRect(0,0,W,H);
+  let y=P; c.fillStyle='#2B2A4A'; c.font='700 50px '+F; c.textBaseline='top'; c.fillText(repDateZh(s)+' 饮食记录',P,y); y+=66;
+  c.fillStyle='#7A7896'; c.font='32px '+F; c.fillText('Food log — '+repDateEn(s),P,y); y+=84;
+  const rr=(x,yy,w,hh,rad)=>{ c.beginPath(); c.moveTo(x+rad,yy); c.arcTo(x+w,yy,x+w,yy+hh,rad); c.arcTo(x+w,yy+hh,x,yy+hh,rad); c.arcTo(x,yy+hh,x,yy,rad); c.arcTo(x,yy,x+w,yy,rad); c.closePath(); };
+  blocks.forEach(b=>{
+    b.ims.forEach(im=>{ const hh=phH(im); c.save(); rr(P,y,CW,hh,28); c.clip();
+      const sc=Math.max(CW/im.width,hh/im.height), dw=im.width*sc, dh=im.height*sc; c.drawImage(im,P+(CW-dw)/2,y+(hh-dh)/2,dw,dh); c.restore(); y+=hh+20; });
+    const boxH=24+b.zh.length*50+16+b.en.length*44+24; c.fillStyle='#FFFFFF'; rr(P,y,CW,boxH,24); c.fill();
+    let ty=y+24; c.fillStyle='#2B2A4A'; c.font='500 34px '+F; b.zh.forEach(l=>{ c.fillText(l,P+24,ty); ty+=50; });
+    ty+=16; c.fillStyle='#6B6990'; c.font='30px '+F; b.en.forEach(l=>{ c.fillText(l,P+24,ty); ty+=44; });
+    y+=boxH+40; });
+  if(ex.zh.length){ c.fillStyle='#2B2A4A'; c.font='34px '+F; ex.zh.forEach(l=>{ c.fillText(l,P,y); y+=48; }); c.fillStyle='#6B6990'; c.font='30px '+F; ex.en.forEach(l=>{ c.fillText(l,P,y); y+=44; }); }
+  cv.toBlob(b=>{ repBlob=b; const url=URL.createObjectURL(b); $('repImg').src=url; $('repOv').classList.add('on'); },'image/jpeg',0.9);
+}
+$('repClose').onclick=()=>$('repOv').classList.remove('on');
+$('repShare').onclick=async()=>{ if(!repBlob) return; const f=new File([repBlob],'food-'+cur+'.jpg',{type:'image/jpeg'});
+  try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:'Food log '+cur}); return; } }catch(e){ if(e.name==='AbortError') return; }
+  try{ const a=h('a',{href:URL.createObjectURL(repBlob),download:'food-'+cur+'.jpg'}); document.body.append(a); a.click(); a.remove(); toast('已尝试保存，没反应的话就长按图片保存'); }catch(e){ toast('请长按图片保存'); } };
 
 /* ---------- body trend ---------- */
 let bcMetric='kg', bcWeeks=0, bcCirc='waist';
@@ -1850,7 +1957,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v11';
+const APP_VERSION='v12';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
