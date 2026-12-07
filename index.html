@@ -294,6 +294,45 @@ details.mdet summary{font-size:13px;color:var(--accent);margin-top:8px;cursor:po
 .ins .pin{position:absolute;right:38px;top:8px;width:26px;height:26px;border:0;border-radius:50%;background:none;font-size:14px;opacity:.5}
 .ins.pinned{outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent)}
 .ins.pinned .pin{opacity:1}
+.jsub{display:none}.jsub.on{display:block;animation:pop .25s ease}
+.wallhero{position:relative;overflow:hidden;border-radius:26px;padding:18px 18px 14px;color:#fff;margin-bottom:12px;
+  background:radial-gradient(circle at 85% 10%,rgba(255,255,255,.35),transparent 40%),linear-gradient(135deg,#9B5CF6,#FF8FB1 70%,#FFC46B)}
+.wallhero::after{content:"✦ ✧ ✦";position:absolute;right:16px;bottom:10px;opacity:.35;letter-spacing:6px}
+.wh-top{display:flex;justify-content:space-between;align-items:center}
+.wh-title{font-family:var(--cute);font-size:24px}
+.wh-count{font-family:var(--num);font-size:13px;background:rgba(255,255,255,.25);padding:3px 10px;border-radius:999px}
+.wh-quote{font-family:var(--cute);font-size:21px;line-height:1.45;margin:14px 0 10px;min-height:60px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.wh-foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;opacity:.9}
+.wh-foot button{border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:999px;padding:5px 12px;font-size:13px}
+.composer{--tc:#FFC93C;border-radius:22px;padding:14px;margin-bottom:12px;background:color-mix(in srgb,var(--tc) 24%,var(--surface));border-top:6px solid var(--tc);box-shadow:0 6px 20px color-mix(in srgb,var(--tc) 22%,transparent);transition:background .2s}
+.composer textarea{width:100%;min-height:110px;border:0;background:transparent;font-size:17px;line-height:1.6;padding:2px;resize:vertical}
+.composer textarea:focus{outline:none}
+.cmp-row{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.cmp-stk{display:flex;gap:4px;flex-wrap:wrap}
+.cmp-stk button{width:34px;height:34px;border:0;border-radius:12px;background:rgba(255,255,255,.55);font-size:18px}
+.cmp-stk button.on{background:#fff;outline:2px solid var(--tc);transform:rotate(-8deg) scale(1.1)}
+.composer .chip{background:rgba(255,255,255,.6)}
+.composer .chip.on{background:var(--tc);color:#2B2A4A}
+.wall-tools{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.wall-tools input{width:100%}
+.wmonth{font-family:var(--cute);font-size:18px;color:var(--muted);margin:16px 4px 8px}
+.wallgrid{columns:2;column-gap:10px}
+.note{--tc:#FFC93C;break-inside:avoid;margin:0 0 10px;border-radius:6px 18px 18px 18px;padding:12px 12px 10px;position:relative;cursor:pointer;
+  background:color-mix(in srgb,var(--tc) 26%,var(--surface));box-shadow:0 4px 14px color-mix(in srgb,var(--tc) 20%,transparent);transition:transform .15s}
+.note:active{transform:scale(.97)}
+.note .nstk{font-size:22px;line-height:1;margin-bottom:4px}
+.note p{margin:0;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+.note .nmeta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:var(--muted)}
+.note .ntag{font-weight:700;color:color-mix(in srgb,var(--tc) 70%,var(--ink))}
+.note .npin{position:absolute;top:-6px;right:10px;font-size:18px;transform:rotate(18deg)}
+.note.big p{font-family:var(--cute);font-size:18px;line-height:1.45}
+.nview{position:fixed;inset:0;z-index:24;background:rgba(20,20,40,.45);display:none;align-items:center;justify-content:center;padding:20px}
+.nview.on{display:flex;animation:pop .2s ease}
+.nv-card{--tc:#FFC93C;width:100%;max-width:520px;max-height:86vh;overflow:auto;border-radius:24px;padding:18px;background:color-mix(in srgb,var(--tc) 22%,var(--surface));border-top:8px solid var(--tc);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.nv-card textarea{width:100%;min-height:180px;border:0;background:transparent;font-size:18px;line-height:1.6;resize:vertical}
+.nv-card textarea:focus{outline:none}
+.nv-card .chip{background:rgba(255,255,255,.6)} .nv-card .chip.on{background:var(--tc);color:#2B2A4A}
+@media (max-width:360px){.wallgrid{columns:1}}
 .jtoday{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .jitem{position:relative;background:var(--surface);border-radius:16px;padding:10px 40px 10px 48px}
 .jitem .stk{position:absolute;left:12px;top:10px;font-size:24px}
@@ -601,7 +640,9 @@ body.haswall .sync{color:var(--ink)}
 
   <!-- JOURNAL -->
   <section class="tab" id="tab-journal">
-    <h2>🌈 此刻的心情 / 状态</h2>
+    <div class="segtabs" id="jSeg"><button data-js="mood" class="on">🌈 心情日记</button><button data-js="wall">💡 碎碎念墙</button></div>
+    <div class="jsub on" id="js-mood">
+    <h2 style="margin-top:6px">🌈 此刻的心情 / 状态</h2>
     <div class="panel">
       <div class="prompt" id="jPrompt"></div>
       <div id="moodPick"></div>
@@ -610,20 +651,27 @@ body.haswall .sync{color:var(--ink)}
       <div class="row" style="justify-content:space-between;gap:8px"><span class="hint" style="margin:0" id="jCount"></span><span class="row" style="gap:6px"><button class="chip" id="jShuffle">换个问题 🎲</button><button class="btn" id="jAdd" style="min-height:36px">记下这条 ✍️</button></span></div>
     </div>
 
-    <h2>💡 随手记 · 感悟</h2>
-    <div class="panel">
-      <p class="hint">对自己的认识、想通的道理、想提醒自己的话。不分日子，一直放在这里。</p>
-      <div class="chips" id="insTags" style="margin-bottom:8px"></div>
-      <textarea id="insText" placeholder="比如：我其实是 study hard, play hard 的人，这样挺好。" style="min-height:64px"></textarea>
-      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="insAdd" style="min-height:36px">存下来 💡</button></div>
-      <div class="chips" id="insFilter" style="margin-top:12px"></div>
-      <div id="insList"></div>
-    </div>
-
     <h2>🗓️ 每天的时间线</h2>
     <p class="hint">点日期展开当天的每一条记录。</p>
     <div id="jDays"></div>
+    </div>
+
+    <div class="jsub" id="js-wall">
+      <div class="wallhero">
+        <div class="wh-top"><span class="wh-title">💡 碎碎念墙</span><span class="wh-count" id="wallCount"></span></div>
+        <div class="wh-quote" id="wallQuote"></div>
+        <div class="wh-foot"><span id="wallQuoteMeta"></span><button id="wallShuffle" aria-label="换一句">🎲 翻一句</button></div>
+      </div>
+      <div class="composer" id="composer">
+        <textarea id="insText" placeholder="想到什么就贴一张上墙～"></textarea>
+        <div class="cmp-row"><div class="chips" id="insTags" style="margin:0"></div></div>
+        <div class="cmp-row" style="justify-content:space-between"><div class="cmp-stk" id="insStk"></div><button class="btn" id="insAdd">📌 贴上墙</button></div>
+      </div>
+      <div class="wall-tools"><input type="text" id="insSearch" placeholder="🔍 搜一搜"><div class="chips" id="insFilter" style="margin:0"></div></div>
+      <div id="insList"></div>
+    </div>
   </section>
+  <div class="nview" id="nview" role="dialog" aria-label="查看碎碎念"><div class="nv-card" id="nvCard"></div></div>
 
   <!-- LIST -->
   <section class="tab" id="tab-list">
@@ -1742,7 +1790,7 @@ const MOODS=[
 ];
 const MOOD_NAME={}; MOODS.forEach(g=>g.items.forEach(([e,n])=>MOOD_NAME[e]=n));
 const INS_TAGS=['感悟','认识自己','提醒自己','目标','开心的事'];
-let promptIdx=0, jPicked=[], moodAll=false, jOpen=new Set([]), insTag='感悟', insFilter='全部', insShow=10;
+let promptIdx=0, jPicked=[], moodAll=false, jOpen=new Set([]), insTag='感悟', insFilter='全部', insShow=30;
 function promptFor(s){ let n=0; for(const ch of s) n=(n*31+ch.charCodeAt(0))%9973; return (n+promptIdx)%PROMPTS.length; }
 function notesOf(s){ const d=S.days[s]; if(!d) return [];
   if(d.note){ d.notes=d.notes||[]; d.notes.unshift({id:uid(),t:'',text:d.note,sticker:d.sticker||null}); delete d.note; save(); }
@@ -1809,22 +1857,73 @@ function renderJDays(){
   });
 }
 let jDelArm=null, insDelArm=null;
-function renderInsights(){
-  const tg=$('insTags'); tg.replaceChildren(...INS_TAGS.map(x=>h('button',{class:'chip'+(insTag===x?' on':''),onclick:()=>{ insTag=x; renderInsights(); }},x)));
-  const list=S.insights||[];
-  const used=['全部',...INS_TAGS.filter(x=>list.some(i=>i.tag===x))];
-  $('insFilter').replaceChildren(...(list.length>2?used.map(x=>h('button',{class:'chip'+(insFilter===x?' on':''),style:insFilter===x?'':'background:var(--surface)',onclick:()=>{ insFilter=x; insShow=10; renderInsights(); }},x)):[]));
-  const w=$('insList'); w.replaceChildren();
-  const show=list.filter(i=>insFilter==='全部'||i.tag===insFilter).slice().sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.created-a.created);
-  if(!list.length){ w.append(h('div',{class:'empty'},'这里会一直留着你写给自己的话 💡')); return; }
-  show.slice(0,insShow).forEach(i=>w.append(h('div',{class:'ins'+(i.pin?' pinned':'')},
-    h('div',{class:'meta'},h('span',{class:'tag'},i.tag),i.date?fmtShort(i.date)+(parse(i.date).getFullYear()!==parse(todayStr()).getFullYear()?' '+parse(i.date).getFullYear():''):''),
-    h('p',null,i.text),
-    h('button',{class:'pin','aria-label':i.pin?'取消置顶':'置顶',onclick:()=>{ i.pin=!i.pin; save(); renderInsights(); }},'📌'),
-    h('button',{class:'x','aria-label':'删除',onclick:()=>{ if(insDelArm!==i.id){ insDelArm=i.id; toast('再点一次 × 删除'); setTimeout(()=>{ if(insDelArm===i.id) insDelArm=null; },3000); return; } insDelArm=null; S.insights=S.insights.filter(x=>x.id!==i.id); save(); renderInsights(); }},'×'))));
-  if(show.length>insShow) w.append(h('button',{class:'btn ghost',style:'width:100%;margin-top:8px',onclick:()=>{ insShow+=10; renderInsights(); }},'再看更多（还有 '+(show.length-insShow)+' 条）'));
+const INS_COLORS={'感悟':'#FFC93C','认识自己':'#A98BFF','提醒自己':'#FF8FB1','目标':'#3CCFA6','开心的事':'#FF9F43','碎碎念':'#5DB8FF'};
+const INS_ALL=['碎碎念','感悟','认识自己','提醒自己','目标','开心的事'];
+const INS_STK=['💭','✨','🌷','🍓','🐰','☁️','🌙','🔥','💪','📚','☕','🎧','🫧','🍀'];
+let insStk=null, insSearch='', quoteId=null;
+insTag='碎碎念';
+document.querySelectorAll('#jSeg button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#jSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.jsub').forEach(x=>x.classList.toggle('on',x.id==='js-'+b.dataset.js));
+  if(b.dataset.js==='wall') renderInsights();
+}));
+function tagColor(tg){ return INS_COLORS[tg]||'#FFC93C'; }
+function noteDate(i){ const d=i.date||todayStr(); const y=parse(d).getFullYear(); return (y!==parse(todayStr()).getFullYear()?y+'/':'')+fmtShort(d); }
+function renderQuote(force){
+  const list=S.insights||[]; $('wallCount').textContent=list.length+' 张';
+  if(!list.length){ $('wallQuote').textContent='第一张碎碎念，等你来贴 🐰'; $('wallQuoteMeta').textContent=''; return; }
+  let q=list.find(x=>x.id===quoteId);
+  if(!q||force){ const pool=list.length>1?list.filter(x=>x.id!==quoteId):list; q=pool[Math.floor(Math.random()*pool.length)]; quoteId=q.id; }
+  $('wallQuote').textContent=q.text; $('wallQuoteMeta').textContent=(q.sticker||'💭')+' '+q.tag+' · '+noteDate(q);
 }
-$('insAdd').onclick=()=>{ const tx=$('insText').value.trim(); if(!tx) return; S.insights=S.insights||[]; S.insights.push({id:uid(),text:tx,tag:insTag,date:todayStr(),created:Date.now()}); $('insText').value=''; save(); renderInsights(); toast('存好了 💡'); };
+$('wallShuffle').onclick=()=>renderQuote(true);
+function renderComposer(){
+  $('composer').style.setProperty('--tc',tagColor(insTag));
+  $('insTags').replaceChildren(...INS_ALL.map(x=>h('button',{class:'chip'+(insTag===x?' on':''),onclick:()=>{ insTag=x; renderComposer(); }},x)));
+  $('insStk').replaceChildren(...INS_STK.map(x=>h('button',{class:insStk===x?'on':'','aria-label':'贴纸 '+x,onclick:()=>{ insStk=insStk===x?null:x; renderComposer(); }},x)));
+}
+function renderInsights(){
+  renderComposer(); renderQuote(false);
+  const list=S.insights||[];
+  const used=['全部',...INS_ALL.filter(x=>list.some(i=>i.tag===x))];
+  $('insFilter').replaceChildren(...(used.length>2?used.map(x=>h('button',{class:'chip'+(insFilter===x?' on':''),style:insFilter===x?'':'background:var(--surface)',onclick:()=>{ insFilter=x; insShow=30; renderInsights(); }},x)):[]));
+  const w=$('insList'); w.replaceChildren();
+  if(!list.length){ w.append(h('div',{class:'panel empty'},'墙上还空空的，写第一张吧 ✨')); return; }
+  const q=insSearch.trim().toLowerCase();
+  const show=list.filter(i=>(insFilter==='全部'||i.tag===insFilter)&&(!q||i.text.toLowerCase().includes(q))).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.created-a.created);
+  if(!show.length){ w.append(h('div',{class:'empty'},'没有找到')); return; }
+  const pinned=show.filter(i=>i.pin), rest=show.filter(i=>!i.pin).slice(0,insShow);
+  const card=i=>{ const short=i.text.length<=28;
+    const el=h('div',{class:'note'+(short?' big':''),style:'--tc:'+tagColor(i.tag)+';transform:rotate('+(((parseInt(i.id.slice(-3),36)||0)%5)-2)*0.6+'deg)',onclick:()=>openNote(i.id)},
+      i.pin?h('span',{class:'npin'},'📌'):null, i.sticker?h('div',{class:'nstk'},i.sticker):null, h('p',null,i.text),
+      h('div',{class:'nmeta'},h('span',{class:'ntag'},i.tag),h('span',null,noteDate(i))));
+    return el; };
+  if(pinned.length){ w.append(h('div',{class:'wmonth'},'📌 置顶'),h('div',{class:'wallgrid'},pinned.map(card))); }
+  let curM=null, grid=null;
+  rest.forEach(i=>{ const m=(i.date||todayStr()).slice(0,7); if(m!==curM){ curM=m; const [y,mm]=m.split('-').map(Number); grid=h('div',{class:'wallgrid'}); w.append(h('div',{class:'wmonth'},y+'年'+mm+'月'),grid); } grid.append(card(i)); });
+  const more=show.filter(i=>!i.pin).length-insShow;
+  if(more>0) w.append(h('button',{class:'btn ghost',style:'width:100%;margin-top:8px',onclick:()=>{ insShow+=30; renderInsights(); }},'再看更多（还有 '+more+' 张）'));
+}
+let nvDel=false;
+function openNote(id){
+  const i=(S.insights||[]).find(x=>x.id===id); if(!i) return; nvDel=false;
+  const c=$('nvCard'); c.style.setProperty('--tc',tagColor(i.tag)); c.replaceChildren();
+  const ta=h('textarea',{'aria-label':'内容'}); ta.value=i.text;
+  const tags=h('div',{class:'chips'},INS_ALL.map(x=>h('button',{class:'chip'+(i.tag===x?' on':''),onclick:()=>{ i.tag=x; i.text=ta.value; save(); openNote(id); renderInsights(); }},x)));
+  const stk=h('div',{class:'cmp-stk',style:'margin-top:8px'},INS_STK.map(x=>h('button',{class:i.sticker===x?'on':'',onclick:()=>{ i.sticker=i.sticker===x?null:x; i.text=ta.value; save(); openNote(id); renderInsights(); }},x)));
+  const del=h('button',{class:'btn ghost',onclick:()=>{ if(!nvDel){ nvDel=true; del.textContent='再点一次删除'; return; } S.insights=S.insights.filter(x=>x.id!==id); save(); closeNote(); renderInsights(); toast('已删除'); }},'🗑️ 删除');
+  c.append(h('div',{class:'row',style:'justify-content:space-between;margin-bottom:6px'},h('span',{class:'hint',style:'margin:0'},(i.sticker||'💭')+' '+noteDate(i)),h('button',{class:'chip',onclick:closeNote},'完成')),
+    ta, tags, stk,
+    h('div',{class:'row',style:'justify-content:space-between;margin-top:12px'},h('button',{class:'btn ghost',onclick:()=>{ i.pin=!i.pin; i.text=ta.value; save(); renderInsights(); openNote(id); }},i.pin?'取消置顶':'📌 置顶'),del));
+  ta.addEventListener('input',()=>{ i.text=ta.value; save(); });
+  $('nview').classList.add('on');
+}
+function closeNote(){ $('nview').classList.remove('on'); (S.insights||[]).forEach(i=>{ i.text=i.text.trim(); }); S.insights=(S.insights||[]).filter(i=>i.text); save(); renderInsights(); }
+$('nview').addEventListener('click',e=>{ if(e.target.id==='nview') closeNote(); });
+$('insSearch').addEventListener('input',e=>{ insSearch=e.target.value; renderInsights(); });
+$('insAdd').onclick=()=>{ const tx=$('insText').value.trim(); if(!tx){ toast('先写点什么吧'); return; } S.insights=S.insights||[];
+  const it={id:uid(),text:tx,tag:insTag,sticker:insStk,date:todayStr(),created:Date.now()}; S.insights.push(it); quoteId=it.id;
+  $('insText').value=''; insStk=null; save(); renderInsights(); confetti(); toast('贴上墙啦 📌'); };
 
 /* ---------- todos ---------- */
 function renderTodos(){
@@ -2038,7 +2137,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v15';
+const APP_VERSION='v16';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
