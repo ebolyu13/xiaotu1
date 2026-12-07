@@ -117,6 +117,7 @@ h3{font-size:15px;margin:0 0 8px}
 input[type=number],input[type=text],input[type=date],input[type=time],select,textarea{border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 10px;min-height:40px}
 input:focus,textarea:focus,select:focus{border-color:var(--accent);outline:none}
 textarea{width:100%;min-height:70px;resize:vertical}
+textarea.mnote{min-height:46px;resize:none;overflow:hidden;line-height:1.5;font:inherit;display:block;margin-top:8px}
 
 /* bars */
 .bars{display:flex;align-items:flex-end;gap:4px;height:96px;padding-top:6px}
@@ -1069,6 +1070,7 @@ function renderMealStrip(){ const st=$('mstrip'); st.replaceChildren();
   for(let i=6;i>=0;i--){ const s=addDays(cur,-i), d=S.meals[s]||{}, n=MEALS.filter(m=>d[m.k]).length;
     st.append(h('button',{class:i===0?'sel':'',onclick:()=>setDate(s)},'周'+WD[parse(s).getDay()],h('b',null,parse(s).getDate()),h('i',null,n?'●'.repeat(n):'○'))); } }
 let mealEditDate=null;
+function growNote(el){ if(!el.offsetParent) return; el.style.height='auto'; el.style.height=(el.scrollHeight+3)+'px'; }
 function renderMeals(){
   const wrap=$('meals'); wrap.replaceChildren(); const day=S.meals[cur]||{};
   if(cur!==todayStr()&&mealEditDate!==cur&&MEALS.some(m=>day[m.k])){ renderMealReport(wrap,day); return; }
@@ -1090,10 +1092,13 @@ function renderMeals(){
     const tm=h('input',{type:'time',value:r.time||'','aria-label':m.name+'时间'});
     tm.addEventListener('change',()=>{ mealRec(m.k).time=tm.value; cleanMeals(); save('meals'); renderMealStrip(); });
     const nowBtn=h('button',{class:'chip',onclick:()=>{ const v=cur===todayStr()?nowHM():m.def||nowHM(); mealRec(m.k).time=v; tm.value=v; save('meals'); renderMealStrip(); }},cur===todayStr()?'现在':'常用时间');
-    const note=h('input',{type:'text',placeholder:'吃了什么（可选）',value:r.note||''});
+    const grow=growNote;
+    const note=h('textarea',{class:'mnote',rows:'1',placeholder:'吃了什么（可选）'}); note.value=r.note||'';
+    note.addEventListener('input',()=>grow(note)); requestAnimationFrame(()=>grow(note));
     note.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.note=note.value; if(note.value&&!rec.time&&cur===todayStr()){ rec.time=nowHM(); tm.value=rec.time; } cleanMeals(); save('meals'); renderMealStrip(); });
     let noteEn=null;
-    noteEn=h('input',{type:'text',placeholder:'English (for coach, optional)',value:r.noteEn||'',style:'margin-top:6px'});
+    noteEn=h('textarea',{class:'mnote',rows:'1',placeholder:'English (for coach, optional)'}); noteEn.value=r.noteEn||'';
+    noteEn.addEventListener('input',()=>grow(noteEn)); requestAnimationFrame(()=>grow(noteEn));
     noteEn.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.noteEn=noteEn.value; if(noteEn.value&&!rec.time&&cur===todayStr()){ rec.time=nowHM(); tm.value=rec.time; } cleanMeals(); save('meals'); renderMealStrip(); });
     wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note,noteEn,mealDetails(m,r)));
   }
@@ -1947,7 +1952,7 @@ $('bkImport').addEventListener('change',async e=>{
 document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('on',s.id==='tab-'+b.dataset.tab));
-  document.body.dataset.tab=b.dataset.tab; window.scrollTo(0,0);
+  document.body.dataset.tab=b.dataset.tab; window.scrollTo(0,0); requestAnimationFrame(()=>document.querySelectorAll('textarea.mnote').forEach(growNote));
 }));
 document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.segtabs button[data-sub]').forEach(x=>x.classList.toggle('on',x===b));
@@ -1957,7 +1962,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v13';
+const APP_VERSION='v14';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
