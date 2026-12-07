@@ -205,6 +205,13 @@ table.cyc td{padding:7px 3px;border-bottom:1px dashed var(--line);font-family:va
 .phrow b{font-family:var(--num);text-align:right}
 .kn summary{font-weight:500;color:var(--ink);padding:6px 0}
 .kn p{margin:4px 0 10px;font-size:14px;color:var(--muted)}
+/* metric labels */
+.mlab{display:inline-flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+.mlab .en,.metric label .en{font-family:var(--num);font-size:11px;color:var(--muted);font-weight:500}
+.mlab.hl{font-weight:800;font-size:15px;color:var(--ink)}
+.mlab.hl .en{font-size:12px;font-weight:700;color:var(--accent)}
+.metric.hlm{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.metric.hlm input{font-weight:700;font-size:17px;font-family:var(--num)}
 /* body chart */
 .chart svg{width:100%;height:auto;display:block;overflow:visible}
 .chart .ax{font-size:10px;fill:var(--muted);font-family:var(--num)}
@@ -769,7 +776,8 @@ const DIMS = [
 ];
 const FACES=['😫','😕','😐','🙂','😄'];
 const DEFAULT_W = {sleepQ:20, sleepH:10, energy:15, soreness:10, mood:15, stress:15, focus:15};
-const METRICS = [{k:'arm',name:'上臂围'},{k:'chest',name:'胸围'},{k:'waist',name:'腰围'},{k:'hip',name:'臀围'},{k:'thigh',name:'大腿围'},{k:'calf',name:'小腿围'}];
+const METRICS = [{k:'arm',name:'上臂围',en:'Upper arm',hl:true},{k:'chest',name:'胸围',en:'Chest'},{k:'waist',name:'腰围',en:'Waist'},{k:'hip',name:'臀围',en:'Hips'},{k:'thigh',name:'大腿围',en:'Thigh',hl:true},{k:'calf',name:'小腿围',en:'Calf'}];
+const mLabel=m=>h('span',{class:'mlab'+(m.hl?' hl':'')},m.name,h('span',{class:'en'},m.en));
 const SYMPTOMS = ['痛经','腰酸','疲劳','情绪波动','头痛','胀气','长痘'];
 const FLOWS = ['少','中','多'];
 const WD = ['日','一','二','三','四','五','六'];
@@ -1060,7 +1068,7 @@ $('mTime').addEventListener('change',e=>{ const o=S.body[cur]||(S.body[cur]={});
 $('mCtx').addEventListener('change',e=>{ const o=S.body[cur]||(S.body[cur]={}); if(e.target.value) o._ctx=e.target.value; else delete o._ctx; cleanBody(cur); save(); renderCircLog(); });
 function stampMeasure(){ const o=S.body[cur]; if(o&&!o._time&&cur===todayStr()){ o._time=nowHM(); $('mTime').value=o._time; } }
 function renderCbGrid(){ const g=$('cbGrid'); if(g.children.length) return;
-  METRICS.forEach(m=>g.append(h('div',{class:'metric',style:'box-shadow:none;background:var(--bg);padding:8px 10px'},h('label',{for:'cb-'+m.k},m.name+' (cm)'),h('input',{type:'number',step:'0.1',inputmode:'decimal',id:'cb-'+m.k,style:'background:var(--surface)'})))); }
+  METRICS.forEach(m=>g.append(h('div',{class:'metric',style:'box-shadow:none;background:var(--bg);padding:8px 10px'},h('label',{for:'cb-'+m.k},mLabel(m),h('span',{class:'en'},' cm')),h('input',{type:'number',step:'0.1',inputmode:'decimal',id:'cb-'+m.k,style:'background:var(--surface)'})))); }
 $('cbAdd').onclick=()=>{
   const s=$('cbDate').value; if(!s){ $('cbMsg').textContent='先选日期'; return; }
   const vals={}; METRICS.forEach(m=>{ const v=$('cb-'+m.k).value; if(v!=='') vals[m.k]=Number(v); });
@@ -1076,7 +1084,7 @@ function renderCircLog(){
   const tb=$('circLog'); tb.replaceChildren();
   const ds=Object.keys(S.body).filter(s=>METRICS.some(m=>S.body[s][m.k]!=null)).sort().reverse().slice(0,20);
   if(!ds.length){ tb.append(h('tr',null,h('td',{class:'empty'},'还没有围度记录'))); return; }
-  tb.append(h('thead',null,h('tr',null,h('th',null,'日期'),...METRICS.map(m=>h('th',null,m.name.replace('围',''))),h('th',null,''))));
+  tb.append(h('thead',null,h('tr',null,h('th',null,'日期'),...METRICS.map(m=>h('th',{style:m.hl?'color:var(--accent);font-weight:700':''},m.name.replace('围',''),h('div',{style:'font-size:9px;font-weight:400'},m.en))),h('th',null,''))));
   const body=h('tbody');
   ds.forEach(s=>{ const o=S.body[s];
     body.append(h('tr',null,h('td',{style:'font-family:var(--sans)'},h('div',null,fmtShort(s)),h('div',{style:'font-size:10px;color:var(--muted)'},[o._time,o._ctx].filter(Boolean).join(' '))),
@@ -1097,7 +1105,7 @@ function renderMetrics(){
     const inp=h('input',{type:'number',step:'0.1',inputmode:'decimal',id:'m-'+m.k,value:today[m.k]??''});
     inp.addEventListener('input',()=>{ const o=S.body[cur]||(S.body[cur]={}); if(inp.value==='') delete o[m.k]; else o[m.k]=Number(inp.value);
       stampMeasure(); cleanBody(cur); save(); update(); renderCircLog(); });
-    wrap.append(h('div',{class:'metric'},h('label',{for:'m-'+m.k},m.name),inp,delta,spark)); update();
+    wrap.append(h('div',{class:'metric'+(m.hl?' hlm':'')},h('label',{for:'m-'+m.k},mLabel(m)),inp,delta,spark)); update();
   }
 }
 function nextWed(s){ const d=parse(s); return addDays(s,(3-d.getDay()+7)%7); }
@@ -1339,7 +1347,7 @@ function renderBodyChart(){
   } else {
     let key=bcMetric, map; info='';
     if(bcMetric==='circ'){ key=bcCirc; const nm=METRICS.find(x=>x.k===bcCirc).name; map=[nm,' cm','var(--c-journal)'];
-      w.append(h('div',{class:'chips',style:'margin:0 0 8px'},METRICS.map(x=>h('button',{class:'chip'+(x.k===bcCirc?' on':''),onclick:()=>{ bcCirc=x.k; renderBodyChart(); }},x.name)))); }
+      w.append(h('div',{class:'chips',style:'margin:0 0 8px'},METRICS.map(x=>h('button',{class:'chip'+(x.k===bcCirc?' on':''),onclick:()=>{ bcCirc=x.k; renderBodyChart(); }},x.name+' '+x.en)))); }
     else map={kg:['体重',' kg','var(--c-body)'],fat:['体脂率','%','var(--c-meals)']}[bcMetric];
     const pts=f(seriesOf(key)); w.append(drawChart([pts],map[1],[map[2]],['']));
     if(bcMetric==='circ'){ const cs=new Set(pts.map(p=>p.ctx||'未填')); if(cs.size>1) info='注意：这些记录的测量条件不同（'+[...cs].join('、')+'）。'; }
@@ -2137,7 +2145,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v16';
+const APP_VERSION='v17';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
