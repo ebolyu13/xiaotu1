@@ -212,6 +212,35 @@ table.cyc td{padding:7px 3px;border-bottom:1px dashed var(--line);font-family:va
 .mlab.hl .en{font-size:12px;font-weight:700;color:var(--accent)}
 .metric.hlm{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent)}
 .metric.hlm input{font-weight:700;font-size:17px;font-family:var(--num)}
+/* body sub-views + record cards */
+.bsub{display:none}.bsub.on{display:block;animation:pop .25s ease}
+.rec{background:var(--surface);border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 8%,transparent);position:relative}
+.rec-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding-right:32px}
+.rec-h .d{font-size:17px;font-weight:700}
+.rec-h .c{font-size:13px;color:var(--muted)}
+.rec .del{position:absolute;right:10px;top:10px}
+.rec-w{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}
+.rec-w .v{font-family:var(--num);font-size:28px;font-weight:700;line-height:1.1}
+.rec-w .v small{font-size:15px;font-weight:600;color:var(--muted);margin-left:2px}
+.rec-w .lb{font-size:12px;color:var(--muted)}
+.dl{display:inline-block;font-family:var(--num);font-size:13px;font-weight:600;border-radius:999px;padding:1px 8px;margin-top:4px;background:var(--bg)}
+.dl.dn{color:var(--good)} .dl.up{color:var(--warn)} .dl.eq{color:var(--muted)}
+.rec-c{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.rec-c .cell{background:var(--bg);border-radius:14px;padding:8px 10px}
+.rec-c .cell .n{font-size:13px}
+.rec-c .cell .n .en{display:block;font-family:var(--num);font-size:10px;color:var(--muted);line-height:1.1}
+.rec-c .cell .v{font-family:var(--num);font-size:22px;font-weight:700;line-height:1.2}
+.rec-c .cell.hl{background:var(--soft);outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.rec-c .cell.hl .n{font-weight:800}
+.rec-c .cell.hl .v{font-size:25px;color:var(--accent)}
+.rec-c .cell.na .v{color:var(--line)}
+@media (max-width:370px){.rec-c{grid-template-columns:repeat(2,1fr)}}
+.dbar{display:grid;grid-template-columns:78px 1fr 70px;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.dbar .tr{position:relative;height:14px;background:var(--bg);border-radius:999px}
+.dbar .tr::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--line)}
+.dbar .tr i{position:absolute;top:0;bottom:0;border-radius:999px}
+.dbar b{font-family:var(--num);text-align:right;font-size:15px}
+.dbar.hl span:first-child{font-weight:800}
 /* body chart */
 .chart svg{width:100%;height:auto;display:block;overflow:visible}
 .chart .ax{font-size:10px;fill:var(--muted);font-family:var(--num)}
@@ -505,12 +534,33 @@ body.haswall .sync{color:var(--ink)}
 
   <!-- BODY -->
   <section class="tab" id="tab-body">
-    <h2>📏 围度 <span class="hint" style="margin:0;font-family:var(--sans)">每天记，单位 cm</span></h2>
+    <div class="segtabs" id="bSeg"><button data-bs="circ" class="on">📏 围度</button><button data-bs="weigh">⚖️ 体重 · 体脂</button></div>
+
+    <div class="bsub on" id="bs-circ">
+    <h2 style="margin-top:6px">📏 今天的围度 <span class="hint" style="margin:0;font-family:var(--sans)">单位 cm</span></h2>
     <div class="panel" style="margin-bottom:10px;padding:12px 14px">
       <div class="mrow" style="margin:0"><span class="k">测量时间</span><input type="time" id="mTime" style="min-height:34px;padding:3px 8px"><select id="mCtx" aria-label="测量条件" style="min-height:34px;padding:3px 8px"></select></div>
       <p class="hint" style="margin:6px 0 0">最好固定在早上起床、上完厕所、吃喝东西之前量，饭后腰围通常会大 1–3 cm。</p>
     </div>
     <div class="mgrid" id="metrics"></div>
+
+    <h2>📉 围度趋势</h2>
+    <div class="panel"><div class="chips" id="ccPick" style="margin:0 0 8px"></div><div id="circChart"></div>
+      <div class="row" style="justify-content:space-between;margin-top:6px"><span class="hint" style="margin:0" id="ccInfo"></span><div class="chips" id="ccRange" style="margin:0"></div></div></div>
+    <div class="panel"><h3>各部位变化</h3><div id="circDelta"></div></div>
+
+    <h2>🔍 围度分析</h2>
+    <div class="panel" id="circAnal"></div>
+    <div class="panel">
+      <h3>🤖 让 Claude 分析我的围度</h3>
+      <p class="hint">把各部位的变化、测量条件、体重体脂趋势整理成一段文字，复制后发给 Claude。</p>
+      <button class="btn" id="circCopy" style="width:100%">复制我的围度数据和问题</button>
+      <textarea id="circText" style="display:none;margin-top:10px;min-height:140px" readonly></textarea>
+    </div>
+
+    <h2>📋 围度记录</h2>
+    <div id="circLog"></div>
+
     <h2>📝 补录以前的围度</h2>
     <div class="panel">
       <p class="hint">不是当天量的也没关系，选好日期和时间再填。只填量了的部位就行。</p>
@@ -522,7 +572,10 @@ body.haswall .sync{color:var(--ink)}
       <div class="mgrid" id="cbGrid" style="margin-top:10px"></div>
       <div class="row" style="margin-top:10px;justify-content:space-between"><span class="hint" id="cbMsg" style="margin:0"></span><button class="btn" id="cbAdd">添加</button></div>
     </div>
-    <h2 id="weighTitle">⚖️ 体重与体脂</h2>
+    </div>
+
+    <div class="bsub" id="bs-weigh">
+    <h2 id="weighTitle" style="margin-top:6px">⚖️ 体重与体脂</h2>
     <div class="panel" id="weighPanel">
       <p class="hint" id="weighHint"></p>
       <div class="mgrid">
@@ -531,6 +584,24 @@ body.haswall .sync{color:var(--ink)}
       </div>
       <div class="mrow"><span class="k">称重时间</span><input type="time" id="wTime" style="min-height:34px;padding:3px 8px"><select id="wCtx" aria-label="称重条件" style="min-height:34px;padding:3px 8px"></select></div>
     </div>
+
+    <h2>📉 体重体脂趋势</h2>
+    <div class="segtabs" id="bcMetric" style="margin-top:0"><button data-m="kg" class="on">体重</button><button data-m="fat">体脂率</button><button data-m="comp">脂肪/去脂</button></div>
+    <div class="panel"><div id="bodyChart"></div><div class="row" style="justify-content:space-between;margin-top:6px"><span class="hint" style="margin:0" id="bcInfo"></span>
+      <div class="chips" id="bcRange" style="margin:0"></div></div></div>
+
+    <h2>🔍 体重体脂分析</h2>
+    <div class="panel" id="bodyAnal"></div>
+    <div class="panel">
+      <h3>🤖 让 Claude 分析我的体重体脂</h3>
+      <p class="hint">把称重、体脂、脂肪量/去脂体重、蛋白质和经期阶段整理成一段文字，复制后发给 Claude。</p>
+      <button class="btn" id="bodyCopy" style="width:100%">复制我的体重体脂数据和问题</button>
+      <textarea id="bodyText" style="display:none;margin-top:10px;min-height:140px" readonly></textarea>
+    </div>
+
+    <h2>📋 称重记录</h2>
+    <div id="weighLog"></div>
+
     <h2>📝 补录以前的称重</h2>
     <div class="panel">
       <p class="hint">每添加一条，日期会自动往前跳一周，方便你连续把以前每周三的数据补进来。</p>
@@ -545,24 +616,7 @@ body.haswall .sync{color:var(--ink)}
       <p class="hint" id="wbMsg" style="margin:8px 0 0"></p>
     </div>
 
-    <h2>📉 趋势图</h2>
-    <div class="segtabs" id="bcMetric" style="margin-top:0"><button data-m="kg" class="on">体重</button><button data-m="fat">体脂率</button><button data-m="comp">脂肪/去脂</button><button data-m="circ">围度</button></div>
-    <div class="panel"><div id="bodyChart"></div><div class="row" style="justify-content:space-between;margin-top:6px"><span class="hint" style="margin:0" id="bcInfo"></span>
-      <div class="chips" id="bcRange" style="margin:0"></div></div></div>
-
-    <h2>🔍 身体变化分析</h2>
-    <div class="panel" id="bodyAnal"></div>
-    <div class="panel">
-      <h3>🤖 让 Claude 帮你分析身体变化</h3>
-      <p class="hint">把称重、体脂、腰围、蛋白质和经期阶段整理成一段文字，复制后发给 Claude，就能得到更详细的评价和建议。</p>
-      <button class="btn" id="bodyCopy" style="width:100%">复制我的身体数据和问题</button>
-      <textarea id="bodyText" style="display:none;margin-top:10px;min-height:140px" readonly></textarea>
     </div>
-
-    <div class="panel"><h3>称重记录</h3>
-      <table class="log"><thead><tr><th>日期</th><th>体重</th><th>体脂</th><th>变化</th><th></th></tr></thead><tbody id="weighLog"></tbody></table>
-    </div>
-    <div class="panel"><h3>围度记录</h3><div style="overflow-x:auto"><table class="cyc" id="circLog"></table></div></div>
   </section>
 
   <!-- MEALS -->
@@ -1080,17 +1134,19 @@ $('cbAdd').onclick=()=>{
   renderMetrics(); renderCircLog(); renderBodyAll();
 };
 let circDel=null;
+let circShow=10;
 function renderCircLog(){
-  const tb=$('circLog'); tb.replaceChildren();
-  const ds=Object.keys(S.body).filter(s=>METRICS.some(m=>S.body[s][m.k]!=null)).sort().reverse().slice(0,20);
-  if(!ds.length){ tb.append(h('tr',null,h('td',{class:'empty'},'还没有围度记录'))); return; }
-  tb.append(h('thead',null,h('tr',null,h('th',null,'日期'),...METRICS.map(m=>h('th',{style:m.hl?'color:var(--accent);font-weight:700':''},m.name.replace('围',''),h('div',{style:'font-size:9px;font-weight:400'},m.en))),h('th',null,''))));
-  const body=h('tbody');
-  ds.forEach(s=>{ const o=S.body[s];
-    body.append(h('tr',null,h('td',{style:'font-family:var(--sans)'},h('div',null,fmtShort(s)),h('div',{style:'font-size:10px;color:var(--muted)'},[o._time,o._ctx].filter(Boolean).join(' '))),
-      ...METRICS.map(m=>h('td',null,o[m.k]!=null?o[m.k]:'–')),
-      h('td',null,h('button',{class:'del','aria-label':'删除这天的围度',onclick:()=>{ if(circDel!==s){ circDel=s; toast('再点一次 × 删除 '+fmtShort(s)+' 的围度'); setTimeout(()=>{ if(circDel===s) circDel=null; },3000); return; } circDel=null; delete S.body[s]; save(); renderMetrics(); renderCircLog(); renderBodyAll(); }},'×')))); });
-  tb.append(body);
+  const w=$('circLog'); w.replaceChildren();
+  const ds=Object.keys(S.body).filter(s=>METRICS.some(m=>S.body[s][m.k]!=null)).sort().reverse();
+  if(!ds.length){ w.append(h('div',{class:'panel empty'},'还没有围度记录')); return; }
+  ds.slice(0,circShow).forEach((s,i)=>{ const o=S.body[s];
+    const cells=METRICS.map(m=>{ const v=o[m.k]; const p=v!=null?prevValue(S.body,m.k,s):null;
+      return h('div',{class:'cell'+(m.hl?' hl':'')+(v==null?' na':'')},h('div',{class:'n'},m.name,h('span',{class:'en'},m.en)),h('div',{class:'v'},v??'–'),v!=null&&p?dpill(v-p.v,'',m.k==='waist'||m.k==='hip'?true:null):null); });
+    w.append(h('div',{class:'rec'},
+      h('div',{class:'rec-h'},h('span',{class:'d'},yrLabel(s)),(o._time||o._ctx)?h('span',{class:'c'},[o._time,o._ctx].filter(Boolean).join(' · ')):null),
+      h('div',{class:'rec-c'},cells),
+      h('button',{class:'del','aria-label':'删除这天的围度',onclick:()=>{ if(circDel!==s){ circDel=s; toast('再点一次 × 删除 '+fmtShort(s)+' 的围度'); setTimeout(()=>{ if(circDel===s) circDel=null; },3000); return; } circDel=null; delete S.body[s]; save(); renderMetrics(); renderCircLog(); renderBodyAll(); }},'×'))); });
+  if(ds.length>circShow) w.append(h('button',{class:'btn ghost',style:'width:100%',onclick:()=>{ circShow+=10; renderCircLog(); }},'显示更多（还有 '+(ds.length-circShow)+' 天）'));
 }
 function renderMetrics(){
   const wrap=$('metrics'); wrap.replaceChildren(); const today=S.body[cur]||{};
@@ -1104,7 +1160,7 @@ function renderMetrics(){
       spark.replaceChildren(sparkline(vals)); };
     const inp=h('input',{type:'number',step:'0.1',inputmode:'decimal',id:'m-'+m.k,value:today[m.k]??''});
     inp.addEventListener('input',()=>{ const o=S.body[cur]||(S.body[cur]={}); if(inp.value==='') delete o[m.k]; else o[m.k]=Number(inp.value);
-      stampMeasure(); cleanBody(cur); save(); update(); renderCircLog(); });
+      stampMeasure(); cleanBody(cur); save(); update(); renderCircLog(); clearTimeout(window._cT); window._cT=setTimeout(()=>{ renderCircChart(); renderCircDelta(); renderCircAnal(); },600); });
     wrap.append(h('div',{class:'metric'+(m.hl?' hlm':'')},h('label',{for:'m-'+m.k},mLabel(m)),inp,delta,spark)); update();
   }
 }
@@ -1113,20 +1169,26 @@ let weighShow=12, delArm=null;
 function renderWeighCond(){ const r=S.weigh[cur]||{}; $('wTime').value=r.time||''; fillCtx($('wCtx'),r.ctx||''); }
 $('wTime').addEventListener('change',e=>{ const o=S.weigh[cur]; if(!o){ toast('先填体重或体脂'); e.target.value=''; return; } if(e.target.value) o.time=e.target.value; else delete o.time; save(); renderWeighLog(); });
 $('wCtx').addEventListener('change',e=>{ const o=S.weigh[cur]; if(!o){ toast('先填体重或体脂'); e.target.value=''; return; } if(e.target.value) o.ctx=e.target.value; else delete o.ctx; save(); renderWeighLog(); });
+function dpill(d,unit,goodDown){ if(d==null) return null; const r=Math.round(d*10)/10; const cls=r===0?'eq':(goodDown===null?'eq':((r<0)===goodDown?'dn':'up')); return h('span',{class:'dl '+cls},(r>0?'+':'')+r+unit); }
+function yrLabel(s){ return (parse(s).getFullYear()!==parse(todayStr()).getFullYear()?parse(s).getFullYear()+'年':'')+(parse(s).getMonth()+1)+'月'+parse(s).getDate()+'日 周'+WD[parse(s).getDay()]; }
 function renderWeighLog(){
   const log=$('weighLog'); log.replaceChildren(); const ds=Object.keys(S.weigh).sort().reverse();
-  if(!ds.length){ log.append(h('tr',null,h('td',{colspan:'4',class:'empty'},'还没有称重记录'))); return; }
-  ds.slice(0,weighShow).forEach((s,i)=>{ const r=S.weigh[s], prev=ds[i+1]?S.weigh[ds[i+1]]:null; let ch='';
-    if(prev&&r.kg!=null&&prev.kg!=null){ const d=Math.round((r.kg-prev.kg)*10)/10; ch=(d>0?'+':'')+d+' kg'; }
-    if(prev&&r.fat!=null&&prev.fat!=null){ const d=Math.round((r.fat-prev.fat)*10)/10; ch+=(ch?' / ':'')+(d>0?'+':'')+d+'%'; }
-    log.append(h('tr',null,h('td',null,h('div',null,(parse(s).getFullYear()!==parse(todayStr()).getFullYear()?parse(s).getFullYear()+'/':'')+fmtShort(s)+' 周'+WD[parse(s).getDay()]),(r.time||r.ctx)?h('div',{style:'font-size:10px;color:var(--muted)'},[r.time,r.ctx].filter(Boolean).join(' ')):null),h('td',{class:'n'},r.kg!=null?r.kg+' kg':'–'),h('td',{class:'n'},r.fat!=null?r.fat+'%':'–'),h('td',{class:'n'},ch),
-      h('td',null,h('button',{class:'del','aria-label':'删除这条',onclick:()=>{ if(delArm!==s){ delArm=s; toast('再点一次 × 删除 '+fmtShort(s)); setTimeout(()=>{ if(delArm===s) delArm=null; },3000); return; } delArm=null; delete S.weigh[s]; save(); renderWeigh(); renderBodyAll(); }},'×')))); });
-  if(ds.length>weighShow) log.append(h('tr',null,h('td',{colspan:'5'},h('button',{class:'btn ghost',style:'width:100%',onclick:()=>{ weighShow+=12; renderWeighLog(); }},'显示更多'))));
+  if(!ds.length){ log.append(h('div',{class:'panel empty'},'还没有称重记录，在上面记一次或者补录以前的吧')); return; }
+  ds.slice(0,weighShow).forEach((s,i)=>{ const r=S.weigh[s], prev=ds[i+1]?S.weigh[ds[i+1]]:null;
+    const fk=r.kg!=null&&r.fat!=null?Math.round(r.kg*r.fat)/100:null, pfk=prev&&prev.kg!=null&&prev.fat!=null?Math.round(prev.kg*prev.fat)/100:null;
+    log.append(h('div',{class:'rec'},
+      h('div',{class:'rec-h'},h('span',{class:'d'},yrLabel(s)),(r.time||r.ctx)?h('span',{class:'c'},[r.time,r.ctx].filter(Boolean).join(' · ')):null),
+      h('div',{class:'rec-w'},
+        h('div',null,h('div',{class:'lb'},'体重'),h('div',{class:'v'},r.kg??'–',h('small',null,'kg')),prev&&r.kg!=null&&prev.kg!=null?dpill(r.kg-prev.kg,' kg',true):null),
+        h('div',null,h('div',{class:'lb'},'体脂率'),h('div',{class:'v'},r.fat??'–',h('small',null,'%')),prev&&r.fat!=null&&prev.fat!=null?dpill(r.fat-prev.fat,'%',true):null),
+        fk!=null?h('div',null,h('div',{class:'lb'},'脂肪量'),h('div',{class:'v',style:'font-size:22px'},fk,h('small',null,'kg')),pfk!=null?dpill(fk-pfk,' kg',true):null):null),
+      h('button',{class:'del','aria-label':'删除这条',onclick:()=>{ if(delArm!==s){ delArm=s; toast('再点一次 × 删除 '+fmtShort(s)); setTimeout(()=>{ if(delArm===s) delArm=null; },3000); return; } delArm=null; delete S.weigh[s]; save(); renderWeigh(); renderBodyAll(); }},'×'))); });
+  if(ds.length>weighShow) log.append(h('button',{class:'btn ghost',style:'width:100%',onclick:()=>{ weighShow+=12; renderWeighLog(); }},'显示更多（还有 '+(ds.length-weighShow)+' 条）'));
 }
 function renderWeigh(){
   const isWed=parse(cur).getDay()===3, rec=S.weigh[cur]||{};
   $('weighPanel').classList.toggle('wed',isWed);
-  $('weighTitle').replaceChildren('⚖️ 体重与体脂 ', isWed?h('span',{class:'badge'},'今天称重日'):null);
+  $('weighTitle').replaceChildren(...['⚖️ 体重与体脂 ', isWed?h('span',{class:'badge'},'今天称重日'):null].filter(Boolean));
   $('weighHint').textContent=isWed?'每周三记一次。最好早上起床、空腹、上完厕所后称。':'每周三记。下次称重：'+fmtShort(nextWed(cur))+'（周三）。也可以在这里补记当天的数据。';
   $('wKg').value=rec.kg??''; $('wFat').value=rec.fat??''; renderWeighLog();
 }
@@ -1285,6 +1347,11 @@ $('repShare').onclick=async()=>{ if(!repBlob) return; const f=new File([repBlob]
   try{ const a=h('a',{href:URL.createObjectURL(repBlob),download:'food-'+cur+'.jpg'}); document.body.append(a); a.click(); a.remove(); toast('已尝试保存，没反应的话就长按图片保存'); }catch(e){ toast('请长按图片保存'); } };
 
 /* ---------- body trend ---------- */
+document.querySelectorAll('#bSeg button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#bSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.bsub').forEach(x=>x.classList.toggle('on',x.id==='bs-'+b.dataset.bs));
+  window.scrollTo(0,0);
+}));
 let bcMetric='kg', bcWeeks=0, bcCirc='waist';
 function wbDefault(){ const ds=Object.keys(S.weigh).sort(); let base=ds.length?ds[0]:todayStr(); let d=parse(base); const back=((d.getDay()-3+7)%7)||7; return addDays(base,-back); }
 fillCtx($('wbCtx'),'起床空腹'); fillCtx($('cbCtx'),'起床空腹'); $('cbDate').value=todayStr();
@@ -1345,12 +1412,9 @@ function renderBodyChart(){
     w.append(h('div',{class:'lab',style:'margin:0 0 4px'},'脂肪量 (kg)'),drawChart([fk],' kg',['var(--c-meals)'],['']),h('div',{class:'lab'},'去脂体重 (kg)：肌肉、骨骼、水分等'),drawChart([ln],' kg',['var(--c-body)'],['']));
     info='脂肪量 = 体重 × 体脂率';
   } else {
-    let key=bcMetric, map; info='';
-    if(bcMetric==='circ'){ key=bcCirc; const nm=METRICS.find(x=>x.k===bcCirc).name; map=[nm,' cm','var(--c-journal)'];
-      w.append(h('div',{class:'chips',style:'margin:0 0 8px'},METRICS.map(x=>h('button',{class:'chip'+(x.k===bcCirc?' on':''),onclick:()=>{ bcCirc=x.k; renderBodyChart(); }},x.name+' '+x.en)))); }
-    else map={kg:['体重',' kg','var(--c-body)'],fat:['体脂率','%','var(--c-meals)']}[bcMetric];
+    let key=bcMetric; info='';
+    const map={kg:['体重',' kg','var(--c-body)'],fat:['体脂率','%','var(--c-meals)']}[bcMetric]||['体重',' kg','var(--c-body)'];
     const pts=f(seriesOf(key)); w.append(drawChart([pts],map[1],[map[2]],['']));
-    if(bcMetric==='circ'){ const cs=new Set(pts.map(p=>p.ctx||'未填')); if(cs.size>1) info='注意：这些记录的测量条件不同（'+[...cs].join('、')+'）。'; }
     if(pts.length>=2){ const d=Math.round((pts[pts.length-1].y-pts[0].y)*10)/10; info=pts.length+' 次记录，共 '+(d>0?'+':'')+d+map[1].trim()+(info?'　'+info:''); }
     else info='至少 2 次记录才能画出趋势';
   }
@@ -1401,7 +1465,80 @@ function renderBodyAnal(){
   if(cctx.size>1&&!(cctx.size===2&&cctx.has('未填'))) ins('🕐 围度测量条件不统一','最近的腰围记录条件有：'+[...cctx].join('、')+'。饭后腰围通常会大 1–3 cm，尽量固定在早上起床、吃喝之前量。');
   ins('📏 关于体脂秤','家用体脂秤（生物电阻抗）受喝水、出汗、吃饭影响很大，单次误差可能有好几个百分点。尽量固定在周三早上、起床上完厕所、空腹、光脚称，比较的是趋势，不是某一次的数字。');
 }
-function renderBodyAll(){ if(!wbTouched) $('wbDate').value=wbDefault(); renderBodyChart(); renderBodyAnal(); }
+let ccWeeks=0;
+function renderCircChart(){
+  $('ccPick').replaceChildren(...METRICS.map(x=>h('button',{class:'chip'+(x.k===bcCirc?' on':''),style:x.hl?'font-weight:800':'',onclick:()=>{ bcCirc=x.k; renderCircChart(); }},x.name+' '+x.en)));
+  const cut=ccWeeks?addDays(todayStr(),-ccWeeks*7):'0000';
+  const pts=seriesOf(bcCirc).filter(p=>p.s>=cut), m=METRICS.find(x=>x.k===bcCirc);
+  const w=$('circChart'); w.replaceChildren(drawChart([pts],' cm',[m.hl?'var(--accent)':'var(--c-journal)'],['']));
+  let info='';
+  if(pts.length>=2){ const d=Math.round((pts[pts.length-1].y-pts[0].y)*10)/10; info=m.name+' '+pts.length+' 次记录，共 '+(d>0?'+':'')+d+' cm'; const cs=new Set(pts.map(p=>p.ctx||'未填')); if(cs.size>1&&!(cs.size===2&&cs.has('未填'))) info+='　注意：测量条件不同（'+[...cs].join('、')+'）'; info+='　虚线＝趋势'; }
+  else info='至少 2 次记录才能画出趋势';
+  $('ccInfo').textContent=info;
+  $('ccRange').replaceChildren(...[[0,'全部'],[12,'12 周'],[6,'6 周']].map(([v,l])=>h('button',{class:'chip'+(ccWeeks===v?' on':''),onclick:()=>{ ccWeeks=v; renderCircChart(); renderCircDelta(); }},l)));
+}
+function circChanges(){
+  const cut=ccWeeks?addDays(todayStr(),-ccWeeks*7):'0000';
+  return METRICS.map(m=>{ const pts=seriesOf(m.k).filter(p=>p.s>=cut); if(pts.length<2) return {m,pts,d:null};
+    return {m,pts,d:Math.round((pts[pts.length-1].y-pts[0].y)*10)/10,first:pts[0],last:pts[pts.length-1]}; });
+}
+function renderCircDelta(){
+  const w=$('circDelta'); w.replaceChildren(); const ch=circChanges(), has=ch.filter(c=>c.d!=null);
+  if(!has.length){ w.append(h('div',{class:'empty'},'同一个部位记满 2 次后，这里会显示每个部位变了多少')); return; }
+  const mx=Math.max(1,...has.map(c=>Math.abs(c.d)));
+  ch.forEach(c=>{ const pct=c.d==null?0:Math.abs(c.d)/mx*50;
+    const col=c.d==null?'var(--line)':c.d<0?'var(--c-body)':'var(--c-meals)';
+    w.append(h('div',{class:'dbar'+(c.m.hl?' hl':'')},h('span',null,c.m.name,h('span',{style:'display:block;font-size:10px;color:var(--muted);font-family:var(--num);font-weight:400;line-height:1.1'},c.m.en)),
+      h('div',{class:'tr'},c.d!=null?h('i',{style:'background:'+col+';'+(c.d<0?'right:50%;width:'+pct+'%':'left:50%;width:'+pct+'%')}):null),
+      h('b',{style:'color:'+(c.d==null?'var(--muted)':col)},c.d==null?'–':(c.d>0?'+':'')+c.d+' cm'))); });
+  w.append(h('p',{class:'hint',style:'margin:10px 0 0'},'从每个部位的第一次记录到最近一次'+(ccWeeks?'（最近 '+ccWeeks+' 周内）':'')+'。左边绿色＝变小，右边橙色＝变大。'));
+}
+function renderCircAnal(){
+  const w=$('circAnal'); w.replaceChildren();
+  const ins=(title,body,warn)=>w.append(h('div',{class:'insight'+(warn?' warn':'')},h('b',null,title),body));
+  const ch=circChanges(), by={}; ch.forEach(c=>by[c.m.k]=c);
+  const anyData=ch.some(c=>c.pts.length);
+  if(!anyData){ w.append(h('div',{class:'empty'},'记几次围度之后，这里会结合体重体脂帮你分析。')); return; }
+  // weight change over the same window as waist
+  const kgS=seriesOf('kg'); const span=by.waist&&by.waist.d!=null?[by.waist.first.s,by.waist.last.s]:null;
+  let dKg=null; if(kgS.length>=2){ const a=span?kgS.filter(p=>p.s<=span[0]+'~').pop()||kgS[0]:kgS[0], b=kgS[kgS.length-1]; dKg=b.y-a.y; }
+  // waist
+  if(by.waist&&by.waist.d!=null){ const d=by.waist.d;
+    if(d<=-1) ins('📏 腰围在变小','腰围 '+d+' cm（'+fmtShort(by.waist.first.s)+' → '+fmtShort(by.waist.last.s)+'）。腰围是腹部脂肪最直接的信号，这说明减脂在起作用 👍');
+    else if(d<1) ins('📏 腰围基本稳定','腰围变化 '+(d>0?'+':'')+d+' cm，在测量误差范围内。保持同样的测量条件，多量几周再看趋势。');
+    else ins('📏 腰围变大了 '+d+' cm','先确认几次是不是在同样的条件下量的：饭后、经前都会让腰围大 1–3 cm。如果条件一样还在变大，可以结合饮食分析看看。',true); }
+  // waist-to-hip ratio
+  const wl=prevValue(S.body,'waist',addDays(todayStr(),1)), hl=prevValue(S.body,'hip',addDays(todayStr(),1));
+  if(wl&&hl&&Math.abs(diffDays(wl.date,hl.date))<=7){ const r=Math.round(wl.v/hl.v*100)/100;
+    ins('⚖️ 腰臀比 '+r, r<0.8?'低于 0.80，属于理想范围。':r<0.85?'在 0.80–0.85 之间，属于正常范围。':'达到 0.85 或以上。世界卫生组织把女性腰臀比 ≥0.85 作为腹部脂肪偏多的参考线，可以把腰围当成接下来重点关注的指标。', r>=0.85); }
+  // arm & thigh — the showcase metrics
+  ['arm','thigh'].forEach(k=>{ const c=by[k]; if(!c||c.d==null) return; const nm=c.m.name;
+    let body=nm+' '+(c.d>0?'+':'')+c.d+' cm（'+fmtShort(c.first.s)+' → '+fmtShort(c.last.s)+'）。';
+    if(dKg!=null&&dKg<-1){ if(c.d>=-0.3) body+='体重下降了 '+Math.abs(Math.round(dKg*10)/10)+' kg，'+nm+'却基本保住了，说明训练在帮你保住这里的肌肉，线条会越来越紧实 💪';
+      else body+='体重下降了 '+Math.abs(Math.round(dKg*10)/10)+' kg，'+nm+'也跟着变小，这是全身在减脂的正常表现。想保住或练出这里的线条，可以跟 Sam 说多安排一些'+(k==='arm'?'手臂和肩部':'臀腿')+'训练。'; }
+    else if(c.d>0.5) body+='在变大。如果体脂在降，多半是肌肉在长；如果体脂也在升，可能有脂肪的部分。';
+    else body+='变化不大。';
+    ins((k==='arm'?'💪 上臂围 Upper arm':'🦵 大腿围 Thigh'),body); });
+  // total cm
+  const tot=ch.filter(c=>c.d!=null&&c.m.k!=='arm'&&c.m.k!=='thigh'&&c.m.k!=='calf').reduce((a,c)=>a+c.d,0);
+  if(ch.filter(c=>c.d!=null).length>=3&&tot<=-2) ins('🎉 一共小了 '+Math.abs(Math.round(tot*10)/10)+' cm','胸围、腰围、臀围加起来一共减少了 '+Math.abs(Math.round(tot*10)/10)+' cm。体重秤上的数字有时不动，但围度会说实话。');
+  // conditions
+  const cs=new Set(seriesOf('waist').slice(-8).map(p=>p.ctx||'未填'));
+  if(cs.size>1&&!(cs.size===2&&cs.has('未填'))) ins('🕐 测量条件不统一','最近的记录条件有：'+[...cs].join('、')+'。饭后、训练后会让腰腹和大腿暂时变大，比较时最好挑同一种条件的数据。');
+  const c=cycles(), lw=seriesOf('waist').slice(-1)[0], ph=lw?phaseOf(lw.s,c):null;
+  if(ph==='pre'||ph==='men') ins('🌸 最近一次在'+(ph==='pre'?'经前':'经期'),'这段时间容易胀气和水肿，腰围偏大一点很正常，不用太在意这一次。');
+  ins('📏 怎么量更准','早上起床、上完厕所、吃喝之前量；软尺贴着皮肤但不勒紧；腰围量肚脐那一圈，上臂量最粗处，大腿量臀线下方最粗处，每次同一侧。');
+}
+$('circCopy').onclick=async()=>{
+  const c=cycles(), L=['我在做力量训练（有教练）同时减脂，最想看到上臂围和大腿围的变化。下面是我自己记录的围度数据（cm），请帮我：1) 评价各部位的变化，特别是上臂和大腿；2) 结合体重体脂判断减的是脂肪还是肌肉；3) 测量条件和经期对数据的影响；4) 接下来 4 周训练和测量上的建议。',''];
+  const ds=Object.keys(S.body).filter(s=>METRICS.some(m=>S.body[s][m.k]!=null)).sort();
+  ds.forEach(s=>{ const o=S.body[s], ph=phaseOf(s,c); L.push(s+(o._time?' '+o._time:'')+(o._ctx?'（'+o._ctx+'）':'')+(ph?'['+PHASES.find(p=>p.k===ph).n+']':'')+'：'+METRICS.filter(m=>o[m.k]!=null).map(m=>m.name+' '+o[m.k]).join('，')); });
+  const kg=seriesOf('kg'); if(kg.length) L.push('体重：'+kg.slice(-8).map(p=>p.s+' '+p.y+'kg'+(S.weigh[p.s].fat!=null?'/'+S.weigh[p.s].fat+'%':'')).join('；'));
+  const text=L.join('\n'), ta=$('circText'); ta.value=text; ta.style.display='block';
+  let ok=false; try{ await navigator.clipboard.writeText(text); ok=true; }catch(e){ try{ ta.select(); ok=document.execCommand('copy'); }catch(e2){} }
+  toast(ok?'已复制，去 Claude 粘贴就行 🐰':'请长按下面的文字手动复制');
+};
+function renderBodyAll(){ if(!wbTouched) $('wbDate').value=wbDefault(); renderBodyChart(); renderBodyAnal(); renderCircChart(); renderCircDelta(); renderCircAnal(); }
 $('bodyCopy').onclick=async()=>{
   const c=cycles(), L=['我在做力量训练（有教练）同时减脂。下面是我自己记录的身体数据，请帮我：1) 评价体重、体脂率、脂肪量和去脂体重的变化；2) 判断目前的速度是否合适、有没有掉肌肉的迹象；3) 结合经期阶段解释波动；4) 给出接下来 4 周的建议。',''];
   L.push('每周称重（日期，体重，体脂率，当时的经期阶段）：');
@@ -2145,7 +2282,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v17';
+const APP_VERSION='v18';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
