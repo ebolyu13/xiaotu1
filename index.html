@@ -204,6 +204,16 @@ table.cyc td{padding:7px 3px;border-bottom:1px dashed var(--line);font-family:va
 .phrow b{font-family:var(--num);text-align:right}
 .kn summary{font-weight:500;color:var(--ink);padding:6px 0}
 .kn p{margin:4px 0 10px;font-size:14px;color:var(--muted)}
+/* diet */
+details.mdet summary{font-size:13px;color:var(--accent);margin-top:8px;cursor:pointer}
+.mrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.mrow .k{color:var(--muted);min-width:52px}
+.mrow .chip{padding:4px 10px;font-size:12px}
+.mrow input[type=number]{width:80px;min-height:32px;padding:3px 8px}
+.ring{display:flex;gap:10px;flex-wrap:wrap}
+.ring .stat{flex:1 1 120px}
+.bar2{height:8px;border-radius:999px;background:var(--bg);overflow:hidden;margin-top:6px}
+.bar2 i{display:block;height:100%;border-radius:999px;background:var(--accent)}
 /* meals */
 .meal{padding:12px 0;border-bottom:1px dashed var(--line)}
 .meal:last-child{border-bottom:0}
@@ -399,8 +409,31 @@ body.haswall .sync{color:var(--ink)}
   <section class="tab" id="tab-meals">
     <h2>🍱 三餐</h2>
     <div class="mstrip" id="mstrip"></div>
-    <div class="panel" id="meals" style="margin-top:8px"></div>
+    <div class="panel" id="mealToday" style="margin-top:8px"></div>
+    <div class="panel" id="meals"></div>
     <p class="hint" id="mealHint"></p>
+    <h2>📈 减脂分析</h2>
+    <div class="segtabs" id="fatRange" style="margin-top:0"><button data-r="7" class="on">最近 7 天</button><button data-r="14">14 天</button><button data-r="28">28 天</button></div>
+    <div class="panel" id="fatAnal"></div>
+    <div class="panel">
+      <h3>🤖 让 Claude 帮你分析饮食</h3>
+      <p class="hint">把这段时间吃了什么、几点吃、蛋白质、体重和围度变化整理成文字，复制后发给 Claude。也可以直接把餐食照片发给 Claude，让它估算热量和蛋白质。</p>
+      <button class="btn" id="fatCopy" style="width:100%">复制我的饮食数据和问题</button>
+      <textarea id="fatText" style="display:none;margin-top:10px;min-height:140px" readonly></textarea>
+    </div>
+    <h2>📚 减脂小知识</h2>
+    <div class="panel kn" id="fatKnow"></div>
+    <div class="panel">
+      <details><summary>⚙️ 我的目标（可选）</summary>
+        <p class="hint" style="margin-top:8px">不填也能用。热量目标建议跟 Sam 一起定。</p>
+        <div class="form">
+          <div class="addrow"><span style="margin:auto 0;min-width:84px">蛋白质</span><input type="number" id="tgP" min="0" max="400" style="width:90px"><span style="margin:auto 0">克/天</span><button class="chip" id="tgPAuto">按体重算</button></div>
+          <div class="addrow"><span style="margin:auto 0;min-width:84px">热量</span><input type="number" id="tgK" min="0" max="6000" style="width:90px"><span style="margin:auto 0">千卡/天</span></div>
+          <div class="addrow"><span style="margin:auto 0;min-width:84px">喝水</span><input type="number" id="tgW" min="0" max="20" style="width:90px"><span style="margin:auto 0">杯/天（一杯约 250ml）</span></div>
+        </div>
+        <p class="hint" id="tgPHint" style="margin:8px 0 0"></p>
+      </details>
+    </div>
   </section>
 
   <!-- PERIOD -->
@@ -578,7 +611,7 @@ const nowHM = () => { const d=new Date(); return pad(d.getHours())+':'+pad(d.get
 /* ---------- state & storage ---------- */
 const LS_KEY = 'yu-daily-tracker-v1';
 let S = blank();
-function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null, periodCfg:null}; }
+function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null, periodCfg:null, dietTarget:null}; }
 function merge(o){ const b=blank(); if(o&&typeof o==='object'){ for(const k in b){ if(o[k]!==undefined) b[k]=o[k]; } } return b; }
 let col=null, assets=null, saveTimer=null, idb=null;
 const syncEl=document.getElementById('sync');
@@ -879,7 +912,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') lb.classList.remov
 const MEALS=[{k:'b',name:'早餐',e:'🥐',def:'08:30'},{k:'l',name:'午餐',e:'🍜',def:'12:30'},{k:'d',name:'晚餐',e:'🍲',def:'18:30'},{k:'s',name:'加餐',e:'🍓',def:''}];
 function mealRec(k){ const d=S.meals[cur]||(S.meals[cur]={}); return d[k]||(d[k]={photos:[],note:'',time:''}); }
 function stampTime(k){ const r=mealRec(k); if(!r.time && cur===todayStr()) r.time=nowHM(); }
-function cleanMeals(){ const d=S.meals[cur]; if(!d) return; for(const k in d){ if(!(d[k].photos||[]).length&&!d[k].note&&!d[k].time) delete d[k]; } if(!Object.keys(d).length) delete S.meals[cur]; }
+function cleanMeals(){ const d=S.meals[cur]; if(!d) return; for(const k in d){ const r=d[k]; if(!(r.photos||[]).length&&!r.note&&!r.time&&r.p==null&&r.v==null&&!r.c&&!r.f&&!(r.tags||[]).length&&!r.kcal&&!r.pg) delete d[k]; } if(!Object.keys(d).length) delete S.meals[cur]; }
 async function addPhotos(k,files,statusEl){
   for(const f of files){ if(!f.type.startsWith('image/')) continue; statusEl.textContent='处理中…';
     try{ if(assets){ const blob=await shrink(f,1400,0.82); const r=await assets.upload(blob,{contentType:'image/jpeg'}); mealRec(k).photos.push({id:r.id}); }
@@ -909,11 +942,176 @@ function renderMeals(){
     const nowBtn=h('button',{class:'chip',onclick:()=>{ const v=cur===todayStr()?nowHM():m.def||nowHM(); mealRec(m.k).time=v; tm.value=v; save('meals'); renderMealStrip(); }},cur===todayStr()?'现在':'常用时间');
     const note=h('input',{type:'text',placeholder:'吃了什么（可选）',value:r.note||''});
     note.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.note=note.value; if(note.value&&!rec.time&&cur===todayStr()){ rec.time=nowHM(); tm.value=rec.time; } cleanMeals(); save('meals'); renderMealStrip(); });
-    wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note));
+    wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note,mealDetails(m,r)));
   }
   const times=MEALS.map(m=>day[m.k]&&day[m.k].time).filter(Boolean).sort();
   $('mealHint').textContent=(times.length>=2?'今天第一餐 '+times[0]+'，最后一餐 '+times[times.length-1]+'。':'')+(assets?'照片保存在这部手机上。拍照时会自动记下时间。':col?'当前账号下不能上传照片，只能写文字。':'现在是本机模式：照片压缩后存在这台设备上。');
 }
+
+/* ---------- diet ---------- */
+const MD={
+  p:{n:'蛋白质',o:[['0','没有'],['1','一点'],['2','够了（约一掌心）']]},
+  v:{n:'蔬菜',o:[['0','没有'],['1','有'],['2','半盘以上']]},
+  c:{n:'主食',o:[['none','没吃'],['whole','粗粮/薯类'],['refined','白米面/面包']]},
+  f:{n:'吃完',o:[['hungry','还饿'],['ok','刚好'],['stuffed','吃撑了']]}
+};
+const MTAGS=['油炸/重油','甜食/甜饮','外卖/餐厅','自己做','奶茶/咖啡加糖','零食'];
+function mealDetails(m,r){
+  const has=r.p!=null||r.v!=null||r.c||r.f||(r.tags||[]).length||r.kcal||r.pg;
+  const d=h('details',{class:'mdet',open:has?true:false},h('summary',null,has?'细节':'＋ 记一下细节（可选）'));
+  const upd=(fn)=>{ const rec=mealRec(m.k); fn(rec); cleanMeals(); save('meals'); renderMeals(); renderMealToday(); renderFat(); };
+  for(const k in MD){ const row=h('div',{class:'mrow'},h('span',{class:'k'},MD[k].n));
+    MD[k].o.forEach(([v,l])=>row.append(h('button',{class:'chip'+(String(r[k])===v?' on':''),onclick:()=>upd(rec=>{ rec[k]=String(rec[k])===v?null:(k==='p'||k==='v'?Number(v):v); })},l)));
+    d.append(row); }
+  const tg=h('div',{class:'mrow'},h('span',{class:'k'},'标签'));
+  MTAGS.forEach(x=>{ const on=(r.tags||[]).includes(x); tg.append(h('button',{class:'chip'+(on?' on':''),onclick:()=>upd(rec=>{ rec.tags=on?(rec.tags||[]).filter(z=>z!==x):(rec.tags||[]).concat(x); })},x)); });
+  d.append(tg);
+  const kc=h('input',{type:'number',min:'0',max:'4000',placeholder:'千卡',value:r.kcal??'','aria-label':'估计热量'});
+  const pg=h('input',{type:'number',min:'0',max:'300',placeholder:'克',value:r.pg??'','aria-label':'蛋白质克数'});
+  kc.addEventListener('change',()=>{ const rec=mealRec(m.k); rec.kcal=kc.value===''?null:Number(kc.value); cleanMeals(); save('meals'); renderMealToday(); renderFat(); });
+  pg.addEventListener('change',()=>{ const rec=mealRec(m.k); rec.pg=pg.value===''?null:Number(pg.value); cleanMeals(); save('meals'); renderMealToday(); renderFat(); });
+  d.append(h('div',{class:'mrow'},h('span',{class:'k'},'估计'),kc,h('span',null,'千卡'),pg,h('span',null,'克蛋白')));
+  return d;
+}
+const tgt=()=>Object.assign({p:null,k:null,w:8},S.dietTarget||{});
+function latestWeight(before){ const ds=Object.keys(S.weigh).filter(s=>s<=before&&S.weigh[s].kg!=null).sort(); return ds.length?S.weigh[ds[ds.length-1]].kg:null; }
+function mealScore(r){ // 0-100 balance score for one meal
+  let pts=0,max=0;
+  if(r.p!=null){ max+=3; pts+=r.p===2?3:r.p===1?1.5:0; }
+  if(r.v!=null){ max+=2; pts+=r.v===2?2:r.v===1?1.2:0; }
+  if(r.c){ max+=1; pts+=r.c==='refined'?0.4:1; }
+  if(r.f){ max+=1; pts+=r.f==='ok'?1:r.f==='hungry'?0.6:0; }
+  const tags=r.tags||[]; if(tags.length||max){ max+=2; pts+=2-(tags.includes('油炸/重油')?1:0)-((tags.includes('甜食/甜饮')||tags.includes('奶茶/咖啡加糖'))?1:0); }
+  return max?Math.round(pts/max*100):null;
+}
+function daySummary(s){
+  const d=S.meals[s]||{}, out={meals:0,times:[],kcal:0,kcalN:0,pg:0,pgN:0,protEnough:0,protKnown:0,veg:0,vegKnown:0,fried:0,sugar:0,late:false,scores:[],stuffed:0,takeout:0,snack:0};
+  for(const m of MEALS){ const r=d[m.k]; if(!r) continue; out.meals++;
+    if(r.time){ out.times.push(r.time); if(r.time>='21:00'||r.time<'04:00') out.late=true; }
+    if(r.kcal){ out.kcal+=r.kcal; out.kcalN++; } if(r.pg){ out.pg+=r.pg; out.pgN++; }
+    if(r.p!=null){ out.protKnown++; if(r.p===2) out.protEnough++; }
+    if(r.v!=null){ out.vegKnown++; if(r.v>=1) out.veg++; }
+    const tg=r.tags||[]; if(tg.includes('油炸/重油')) out.fried++; if(tg.includes('甜食/甜饮')||tg.includes('奶茶/咖啡加糖')) out.sugar++;
+    if(tg.includes('外卖/餐厅')) out.takeout++; if(tg.includes('零食')) out.snack++;
+    if(r.f==='stuffed') out.stuffed++;
+    const sc=mealScore(r); if(sc!=null) out.scores.push(sc); }
+  out.times.sort(); out.window=out.times.length>=2?((t2,t1)=>{ const [a,b]=t1.split(':').map(Number),[c,e]=t2.split(':').map(Number); return Math.round(((c*60+e)-(a*60+b))/60*10)/10; })(out.times[out.times.length-1],out.times[0]):null;
+  out.score=out.scores.length?Math.round(out.scores.reduce((a,b)=>a+b,0)/out.scores.length):null;
+  out.water=(S.days[s]||{}).water||0;
+  return out;
+}
+function renderMealToday(){
+  const w=$('mealToday'); w.replaceChildren(); const d=daySummary(cur), T=tgt();
+  const st=(b,s)=>h('div',{class:'stat'},h('b',null,b),h('span',null,s));
+  const cards=h('div',{class:'ring'});
+  cards.append(st(d.score!=null?d.score:'–','今天的均衡度'));
+  cards.append(st(d.times.length?d.times[0]+(d.times.length>1?'–'+d.times[d.times.length-1]:''):'–', d.window!=null?'进食时间（'+d.window+' 小时）':'进食时间'));
+  if(d.pgN||T.p) cards.append(st((d.pgN?d.pg:'–')+(T.p?' / '+T.p:''),'蛋白质（克）'));
+  if(d.kcalN||T.k) cards.append(st((d.kcalN?d.kcal:'–')+(T.k?' / '+T.k:''),'热量（千卡）'));
+  w.append(cards);
+  if(T.p&&d.pgN){ const pct=Math.min(100,Math.round(d.pg/T.p*100)); w.append(h('div',{class:'bar2'},h('i',{style:'width:'+pct+'%'}))); }
+  // water
+  const cups=h('b',null,d.water+' / '+(T.w||8)+' 杯');
+  const setW=(n)=>{ const o=dayObj(); o.water=Math.max(0,n); if(!o.water) delete o.water; cleanDay(cur); save(); renderMealToday(); if(o.water===(T.w||8)) { confetti(); toast('今天喝够水啦 💧'); } };
+  w.append(h('div',{class:'row',style:'margin-top:12px;justify-content:space-between'},h('span',null,'💧 喝水'),h('div',{class:'stepper'},h('button',{onclick:()=>setW(d.water-1),'aria-label':'少一杯'},'−'),cups,h('button',{onclick:()=>setW(d.water+1),'aria-label':'多一杯'},'+'))));
+  const tips=[];
+  if(d.late) tips.push('🌙 今天有 21 点以后吃的东西。偶尔没关系，常这样的话可能影响睡眠。');
+  if(d.protKnown>=2&&d.protEnough===0) tips.push('🍗 今天的几餐蛋白质都不太够，下一餐可以加个蛋、豆腐、虾或者一勺蛋白粉。');
+  if(d.vegKnown>=2&&d.veg===0) tips.push('🥦 今天还没怎么吃蔬菜，晚餐可以多来一份。');
+  if(drankOn(cur)) tips.push('🍷 今天喝了酒，酒本身热量不低，也容易让人吃得更多。');
+  tips.forEach(x=>w.append(h('div',{class:'insight',style:'margin-top:8px'},x)));
+}
+let fatDays=7;
+document.querySelectorAll('#fatRange button').forEach(b=>b.addEventListener('click',()=>{ document.querySelectorAll('#fatRange button').forEach(x=>x.classList.toggle('on',x===b)); fatDays=Number(b.dataset.r); renderFat(); }));
+function renderFat(){
+  const w=$('fatAnal'); if(!w) return; w.replaceChildren(); const T=tgt(), N=fatDays;
+  const ins=(title,body,warn)=>w.append(h('div',{class:'insight'+(warn?' warn':'')},h('b',null,title),body));
+  const days=[]; for(let i=N-1;i>=0;i--){ const s=addDays(cur,-i); const d=daySummary(s); d.s=s; days.push(d); }
+  const logged=days.filter(d=>d.meals>0);
+  if(logged.length<2){ w.append(h('div',{class:'empty'},'再记几天三餐，这里就会开始分析。每餐点开「细节」选一下蛋白质、蔬菜，分析会更有用。')); return; }
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const sc=logged.filter(d=>d.score!=null).map(d=>d.score);
+  const st=(b,s)=>h('div',{class:'stat'},h('b',null,b),h('span',null,s));
+  const grid=h('div',{class:'statgrid'});
+  grid.append(st(logged.length+'/'+N,'记录了饮食的天数'));
+  grid.append(st(sc.length?Math.round(avg(sc)):'–','平均均衡度'));
+  const pgDays=logged.filter(d=>d.pgN); if(pgDays.length) grid.append(st(Math.round(avg(pgDays.map(d=>d.pg)))+' 克','平均蛋白质（填了克数的 '+pgDays.length+' 天）'));
+  const kDays=logged.filter(d=>d.kcalN>=2); if(kDays.length) grid.append(st(Math.round(avg(kDays.map(d=>d.kcal))),'平均热量（千卡，'+kDays.length+' 天）'));
+  const win=logged.filter(d=>d.window!=null); if(win.length) grid.append(st(Math.round(avg(win.map(d=>d.window))*10)/10+' 小时','平均进食时间窗'));
+  const wa=days.filter(d=>d.water); if(wa.length) grid.append(st(Math.round(avg(wa.map(d=>d.water))*10)/10+' 杯','平均喝水'));
+  w.append(grid);
+  // body trend
+  const wd=Object.keys(S.weigh).filter(s=>s<=cur&&s>=addDays(cur,-Math.max(N,28))&&S.weigh[s].kg!=null).sort();
+  if(wd.length>=2){ const a=S.weigh[wd[0]], b=S.weigh[wd[wd.length-1]], wk=Math.max(1,diffDays(wd[0],wd[wd.length-1])/7), dk=b.kg-a.kg, rate=dk/a.kg*100/wk;
+    let body='从 '+fmtShort(wd[0])+' 到 '+fmtShort(wd[wd.length-1])+'：体重 '+(dk>0?'+':'')+(Math.round(dk*10)/10)+' kg（平均每周 '+(Math.round(rate*100)/100)+'%）';
+    if(a.fat!=null&&b.fat!=null) body+='，体脂率 '+(b.fat-a.fat>0?'+':'')+(Math.round((b.fat-a.fat)*10)/10)+'%';
+    const wa1=prevValue(S.body,'waist',addDays(wd[0],1)), wa2=prevValue(S.body,'waist',addDays(cur,1)); if(wa1&&wa2&&wa2.date>wa1.date) body+='，腰围 '+(wa2.v-wa1.v>0?'+':'')+(Math.round((wa2.v-wa1.v)*10)/10)+' cm';
+    body+='。';
+    let warn=false;
+    if(rate<-1){ body+=' 掉得比较快：减得太快更容易连肌肉一起掉，也更难坚持，可以和 Sam 聊聊要不要稍微放缓。'; warn=true; }
+    else if(rate<=-0.2) body+=' 这是比较稳的速度 👍';
+    else if(wd.length>=3) body+=' 体重变化不大。体重每天会因为水分、经期前后波动，看 3–4 周的趋势和腰围更准。';
+    ins('⚖️ 身体变化',body,warn);
+  } else ins('⚖️ 身体变化','周三称重记录满 2 次后，这里会把体重、体脂、腰围的变化和饮食放在一起看。');
+  // protein
+  const pk=logged.filter(d=>d.protKnown);
+  if(pk.length>=2){ const ratio=avg(pk.map(d=>d.protEnough/d.protKnown));
+    if(ratio<0.5) ins('🍗 蛋白质偏少','只有约 '+Math.round(ratio*100)+'% 的餐蛋白质「够了」。减脂期吃够蛋白质对保住肌肉很重要，可以每餐都放一掌心的肉、鱼、虾、蛋、豆腐，或者训练后来一杯蛋白粉。',true);
+    else ins('🍗 蛋白质不错','约 '+Math.round(ratio*100)+'% 的餐蛋白质够了，继续保持。');
+  }
+  if(T.p&&pgDays.length>=2){ const hit=pgDays.filter(d=>d.pg>=T.p*0.9).length; ins('🎯 蛋白质目标','填了克数的 '+pgDays.length+' 天里，有 '+hit+' 天达到目标（'+T.p+' 克）的 90% 以上。',hit<pgDays.length/2); }
+  const vk=logged.filter(d=>d.vegKnown); if(vk.length>=2){ const r=avg(vk.map(d=>d.veg/d.vegKnown)); if(r<0.5) ins('🥦 蔬菜可以再多点','只有约 '+Math.round(r*100)+'% 的餐有蔬菜。蔬菜体积大、热量低，能让你吃得饱又不超标。',true); }
+  const fr=logged.reduce((a,d)=>a+d.fried,0), sg=logged.reduce((a,d)=>a+d.sugar,0), lt=logged.filter(d=>d.late).length, tk=logged.reduce((a,d)=>a+d.takeout,0), stf=logged.reduce((a,d)=>a+d.stuffed,0);
+  const per=x=>Math.round(x/logged.length*7*10)/10;
+  if(fr+sg>0) ins('🍟 油炸和甜食','油炸/重油 '+fr+' 次，甜食/含糖饮料 '+sg+' 次（折合每周约 '+per(fr+sg)+' 次）。'+(per(fr+sg)>4?'有点多，可以先挑一两个最常见的换掉，比如奶茶换成无糖茶。':'频率还可以，偶尔吃没关系。'),per(fr+sg)>4);
+  if(lt>=2) ins('🌙 晚上吃东西',N+' 天里有 '+lt+' 天在 21 点后吃东西。'+lateSleepNote(days),lt>=N/3);
+  if(tk>=3) ins('🥡 外卖/餐厅','吃了 '+tk+' 次外卖或餐厅。餐厅的菜通常油和糖更多，点菜时可以优先选蒸、煮、烤的。');
+  if(stf>=2) ins('😮‍💨 吃撑了 '+stf+' 次','吃撑的那几餐，看看是不是之前太饿了或者在外面吃。规律吃饭、餐前喝杯水通常有帮助。');
+  // alcohol
+  const dr=days.filter(d=>drankOn(d.s)); if(dr.length) ins('🍷 喝酒 '+dr.length+' 天','酒精本身每克约 7 千卡，还会降低自控、影响睡眠和恢复。减脂期间少喝或者选低糖的会更省心。');
+  // period link
+  const c=cycles(); const app=Object.keys(S.period).filter(s=>s>=addDays(cur,-N)&&s<=cur&&((S.period[s].sym||[]).includes('食欲增加')));
+  if(app.length) ins('🌸 和周期的关系','这段时间有 '+app.length+' 天记了「食欲增加」。经前食欲变大很常见，这几天可以多准备点高蛋白、高纤维的零食，比如希腊酸奶、毛豆、水果。');
+}
+function lateSleepNote(days){
+  const a=[],b=[]; days.forEach(d=>{ const nx=S.days[addDays(d.s,1)]; if(!nx||!nx.sleepQ) return; (d.late?a:b).push(nx.sleepQ); });
+  if(a.length>=2&&b.length>=2){ const x=a.reduce((p,q)=>p+q,0)/a.length, y=b.reduce((p,q)=>p+q,0)/b.length; if(y-x>=0.5) return '这些晚上之后，你的睡眠质量平均 '+x.toFixed(1)+' 分，其他晚上 '+y.toFixed(1)+' 分，确实低一些。'; return '从你的记录看，对睡眠影响不明显。'; }
+  return '吃得太晚可能影响睡眠，可以试试把最后一餐提前一点。';
+}
+function renderFatKnow(){
+  const w=$('fatKnow'); if(!w) return; w.replaceChildren();
+  [['减脂最关键的是什么？','长期的热量缺口决定能不能减脂；蛋白质和力量训练决定减掉的是脂肪还是肌肉。具体吃多少热量，建议跟 Sam 一起按你的训练量定。'],
+   ['蛋白质要吃多少？','研究里，做力量训练、同时在减脂的人，蛋白质吃到每公斤体重约 1.6 克以上，更有利于保住肌肉；常见的建议范围是每公斤 1.6–2.2 克。分到 3–4 餐里，每餐 20–40 克比较好吸收利用。'],
+   ['减多快比较合适？','减得太快更容易掉肌肉、也更难坚持。很多教练会建议每周减体重的 0.5% 左右，最多不超过 1%。'],
+   ['什么叫「一掌心」蛋白质？','大约是你手掌大小、厚度的一块肉或鱼，约 20–30 克蛋白质；也可以换成 2–3 个鸡蛋、一盒嫩豆腐加点虾、一杯希腊酸奶加一勺蛋白粉。'],
+   ['为什么体重有时不降反升？','体重会因为水分、盐分、经期前后、训练后肌肉充血波动 1–2 公斤，这不是长胖。看每周三的趋势、腰围和照片更靠谱。'],
+   ['均衡度是怎么算的？','每餐看蛋白质够不够、有没有蔬菜、主食类型、有没有油炸或加糖、吃完的感觉，换算成 0–100。它只是帮你看习惯，不是给饭打分，偶尔吃顿好的完全没问题。']
+  ].forEach(([q,a])=>w.append(h('details',null,h('summary',null,q),h('p',null,a))));
+  w.append(h('p',{class:'hint',style:'margin:6px 0 0'},'蛋白质参考：ISSN 蛋白质立场声明、Morton 等 2018 年荟萃分析、Refalo 等 2026 年荟萃回归。仅供参考，具体方案以你的教练和医生为准。'));
+}
+function renderTargets(){
+  const T=tgt(); $('tgP').value=T.p??''; $('tgK').value=T.k??''; $('tgW').value=T.w??8;
+  const kg=latestWeight(cur); $('tgPHint').textContent=kg?('按最近体重 '+kg+' kg：每公斤 1.6 克 ≈ '+Math.round(kg*1.6)+' 克，2.2 克 ≈ '+Math.round(kg*2.2)+' 克。'):'在「身体」里记一次体重后，可以按体重帮你算蛋白质。';
+}
+['tgP','tgK','tgW'].forEach(id=>$(id).addEventListener('change',()=>{ const v=x=>$(x).value===''?null:Number($(x).value); S.dietTarget={p:v('tgP'),k:v('tgK'),w:v('tgW')||8}; save(); renderMealToday(); renderFat(); }));
+$('tgPAuto').onclick=()=>{ const kg=latestWeight(cur); if(!kg){ toast('先在「身体」里记一次体重'); return; } $('tgP').value=Math.round(kg*1.6); $('tgP').dispatchEvent(new Event('change')); toast('已按每公斤 1.6 克设置，可以再改'); };
+$('fatCopy').onclick=async()=>{
+  const N=Math.max(fatDays,7), L=['我在减脂，同时有教练带着做力量训练。下面是我最近 '+N+' 天的饮食记录（App 自己记的），请帮我分析：1) 蛋白质和整体搭配够不够；2) 吃饭时间和习惯有什么可以改的；3) 结合体重、体脂、腰围的变化，现在的节奏是否合适；4) 给我 3 条最容易做到的调整建议。',''];
+  const T=tgt(); if(T.p||T.k) L.push('我的目标：'+(T.p?'蛋白质 '+T.p+' 克/天 ':'')+(T.k?'热量 '+T.k+' 千卡/天':''));
+  for(let i=N-1;i>=0;i--){ const s=addDays(cur,-i), d=S.meals[s]; if(!d) continue; const parts=[];
+    MEALS.forEach(m=>{ const r=d[m.k]; if(!r) return; const bits=[m.name+(r.time?' '+r.time:'')]; if(r.note) bits.push(r.note);
+      if(r.p!=null) bits.push('蛋白质'+MD.p.o[r.p][1]); if(r.v!=null) bits.push('蔬菜'+MD.v.o[r.v][1]); if(r.c) bits.push('主食'+MD.c.o.find(o=>o[0]===r.c)[1]);
+      if(r.f) bits.push('吃完'+MD.f.o.find(o=>o[0]===r.f)[1]); if((r.tags||[]).length) bits.push(r.tags.join('/')); if(r.kcal) bits.push(r.kcal+'千卡'); if(r.pg) bits.push(r.pg+'克蛋白');
+      if((r.photos||[]).length) bits.push('有'+r.photos.length+'张照片');
+      parts.push(bits.join('，')); });
+    const wt=(S.days[s]||{}).water; if(wt) parts.push('喝水'+wt+'杯'); if(drankOn(s)) parts.push('喝了酒：'+drinkLabel(S.days[s].drink));
+    L.push(s+'：'+parts.join('；')); }
+  const wd=Object.keys(S.weigh).filter(s=>s<=cur).sort().slice(-6); if(wd.length) L.push('称重：'+wd.map(s=>s+' '+(S.weigh[s].kg??'-')+'kg'+(S.weigh[s].fat!=null?' 体脂'+S.weigh[s].fat+'%':'')).join('；'));
+  const wa=Object.keys(S.body).filter(s=>s<=cur&&S.body[s].waist!=null).sort().slice(-6); if(wa.length) L.push('腰围：'+wa.map(s=>s+' '+S.body[s].waist+'cm').join('；'));
+  const text=L.join('\n'), ta=$('fatText'); ta.value=text; ta.style.display='block';
+  let ok=false; try{ await navigator.clipboard.writeText(text); ok=true; }catch(e){ try{ ta.select(); ok=document.execCommand('copy'); }catch(e2){} }
+  toast(ok?'已复制，去 Claude 粘贴就行 🐰':'请长按下面的文字手动复制');
+};
 
 /* ---------- period ---------- */
 let calMonth=cur.slice(0,7);
@@ -1306,7 +1504,7 @@ document.querySelectorAll('.segtabs button').forEach(b=>b.addEventListener('clic
 }));
 
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
-  renderMetrics(); renderWeigh(); renderMealStrip(); renderMeals(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
+  renderMetrics(); renderWeigh(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
