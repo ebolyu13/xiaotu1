@@ -980,7 +980,9 @@ function renderArchive(){
   const wrap=$('arList'); wrap.replaceChildren();
   if(!list.length){ wrap.append(h('div',{class:'empty'},S.archive.length?'没有符合的文件':'还没有归档的文件。写完一份就存一份进来。')); return; }
   for(const it of list){ const links=[];
-    if(it.file) links.push(h('a',{href:urlFor(it.file.id),download:it.file.name},'打开文件'));
+    if(it.file) links.push(h('a',{href:urlFor(it.file.id),download:it.file.name,onclick:async(e)=>{
+      if(!window.XiaotuAndroid) return; e.preventDefault();
+      try{ const b=await (await fetch(urlFor(it.file.id))).blob(); const d=await blobToDataURL(b); window.XiaotuAndroid.saveFile(it.file.name,b.type||'application/octet-stream',d.split(',')[1]); }catch(err){ toast('文件读取失败'); } }},window.XiaotuAndroid?'保存到手机':'打开文件'));
     if(it.link&&/^https:\/\//i.test(it.link)) links.push(h('a',{href:it.link,target:'_blank',rel:'noopener noreferrer'},'打开链接'));
     wrap.append(h('div',{class:'arow'},h('div',{class:'ico'},it.file?extOf(it.file.name)||'FILE':it.link?'🔗':'📝'),
       h('div',{class:'main'},h('b',null,it.title),h('div',{class:'meta'},it.cat+'　'+it.date),it.note?h('div',{class:'meta',style:'margin-top:2px'},it.note):null,links.length?h('div',{style:'margin-top:4px'},links):null),
@@ -1086,7 +1088,9 @@ $('bkExport').onclick=async()=>{
     for(const k of keys){ const b=await tx('blobs','readonly',s=>s.get(k)); if(b) blobs[k]=await blobToDataURL(b); }
     S.lastBackup=todayStr(); save();
     const file=new Blob([JSON.stringify({app:'xiaotu',v:1,S,blobs})],{type:'application/json'});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download='小兔日记备份-'+todayStr()+'.json'; document.body.append(a); a.click(); a.remove();
+    const fname='小兔日记备份-'+todayStr()+'.json';
+    if(window.XiaotuAndroid){ const d=await blobToDataURL(file); window.XiaotuAndroid.saveFile(fname,'application/json',d.split(',')[1]); $('bkMsg').textContent='选一个位置保存备份文件就好（比如「下载」文件夹）。'; renderBackupInfo(); return; }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=fname; document.body.append(a); a.click(); a.remove();
     $('bkMsg').textContent='已导出，文件在手机的「下载」里，可以存到网盘或发给自己。'; renderBackupInfo();
   }catch(e){ $('bkMsg').textContent='导出失败，再试一次。'; }
 };
