@@ -316,6 +316,17 @@ body.haswall .sync{color:var(--ink)}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 .sheet .preview{height:130px;border-radius:18px;background:var(--bg) center/cover;margin:10px 0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
 .sheet input[type=range]{width:100%;accent-color:var(--accent)}
+.sheetwrap{transition:background .2s}
+.sheet{transition:background .2s,box-shadow .2s}
+.sheet>*{transition:opacity .15s}
+.sheetwrap.peek{background:transparent}
+.sheetwrap.peek .sheet{background:transparent;box-shadow:none}
+.sheetwrap.peek .sheet>*{opacity:0;pointer-events:none}
+.sheetwrap.peek .sheet>.peekrow.active{opacity:1;pointer-events:auto;background:var(--surface);border-radius:18px;padding:4px 14px 10px;box-shadow:0 6px 24px rgba(30,30,70,.25)}
+.sheet .preview{position:relative;overflow:hidden}
+.pimg{position:absolute;inset:-12px;background-size:cover;background-position:center}
+.pveil{position:absolute;inset:0;background:var(--bg);opacity:0}
+.pcard{position:relative;background:var(--surface);border-radius:12px;padding:8px 14px;font-size:13px;color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .presets{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px}
 .presets button{aspect-ratio:1;border-radius:14px;border:2px solid transparent;padding:0;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 .presets button.on{border-color:var(--ink)}
@@ -544,7 +555,7 @@ body.haswall .sync{color:var(--ink)}
 <div class="sheetwrap" id="sheetwrap">
   <div class="sheet" role="dialog" aria-label="壁纸设置">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">🎨 壁纸与设置</h2><button class="chip" id="sheetClose">完成</button></div>
-    <div class="preview" id="wallPreview">还没有壁纸</div>
+    <div class="preview" id="wallPreview"><div class="pimg" id="pvImg"></div><div class="pveil" id="pvVeil"></div><div class="pcard" id="pvCard">还没有壁纸</div></div>
     <div class="row">
       <label class="btn" style="display:inline-flex;align-items:center;cursor:pointer" id="wallPick">📷 从相册选图片<input type="file" id="wallFile" accept="image/*" style="display:none"></label>
       <button class="btn ghost" id="wallRemove">移除壁纸</button>
@@ -552,10 +563,11 @@ body.haswall .sync{color:var(--ink)}
     <p class="hint" id="wallMsg" style="margin:8px 0 0"></p>
     <div class="lab">或者用一个预设</div>
     <div class="presets" id="presets"></div>
-    <div class="lab">遮罩浓度（越浓字越清楚）</div>
-    <input type="range" id="wallVeil" min="0" max="90" step="5">
-    <div class="lab">模糊</div>
-    <input type="range" id="wallBlur" min="0" max="20" step="1">
+    <div class="peekrow" id="rowVeil"><div class="lab row" style="justify-content:space-between;margin-top:12px"><span>遮罩浓度（越浓字越清楚）</span><b id="veilVal" style="font-family:var(--num)"></b></div>
+    <input type="range" id="wallVeil" min="0" max="90" step="5"></div>
+    <div class="peekrow" id="rowBlur"><div class="lab row" style="justify-content:space-between;margin-top:12px"><span>模糊</span><b id="blurVal" style="font-family:var(--num)"></b></div>
+    <input type="range" id="wallBlur" min="0" max="20" step="1"></div>
+    <p class="hint" style="margin:6px 0 0">拖动滑块时面板会暂时变透明，方便你看整页效果。</p>
     <h2 style="margin-top:22px">💾 备份</h2>
     <p class="hint" id="bkInfo">数据只存在这部手机上。建议每一两周导出一次备份，换手机或清理浏览器数据时用它恢复。</p>
     <div class="row">
@@ -1429,11 +1441,15 @@ function renderWall(){
 }
 function renderSheet(){
   const css=wallCss(), w=S.wall||{}, pv=$('wallPreview');
-  pv.style.backgroundImage=css; pv.textContent=css?'':'还没有壁纸';
+  pv.style.backgroundImage='';
+  $('pvImg').style.backgroundImage=css; $('pvImg').style.filter=w.blur?'blur('+Math.max(1,w.blur*0.6)+'px)':'';
+  $('pvVeil').style.opacity=css?String(w.veil??0.4):'0';
+  $('pvCard').textContent=css?'示例卡片：字看得清吗？':'还没有壁纸';
+  $('veilVal').textContent=Math.round((w.veil??0.4)*100)+'%'; $('blurVal').textContent=(w.blur||0)+'';
   $('wallVeil').value=Math.round((w.veil??0.4)*100); $('wallBlur').value=w.blur||0;
   $('wallRemove').style.display=css?'':'none';
   $('wallPick').style.display=canStoreFiles()?'inline-flex':'none';
-  if(!canStoreFiles()) $('wallMsg').textContent='当前账号下不能上传图片，可以先用预设。';
+  if(!canStoreFiles()) $('wallMsg').textContent='现在还不能上传图片，可以先用预设。'; else if($('wallMsg').textContent.startsWith('现在还不能')||$('wallMsg').textContent.startsWith('当前账号')) $('wallMsg').textContent='';
   const ps=$('presets'); ps.replaceChildren();
   for(const k in PRESETS) ps.append(h('button',{class:w.preset===k?'on':'',style:'background:'+PRESETS[k].bg,'aria-label':PRESETS[k].n,onclick:()=>setWall({preset:k},0.15)},PRESETS[k].n));
 }
@@ -1455,6 +1471,15 @@ $('wallFile').addEventListener('change',async e=>{
     else if(!col){ const b=await shrink(f,1400,0.75); await setWall({data:await blobToData(b)},0.4); }
     $('wallMsg').textContent='换好啦 🖼️ 可以调一下遮罩，让字更清楚。';
   }catch(err){ $('wallMsg').textContent='这张图没能用上，换一张试试。'; }
+});
+let peekT=null;
+function peek(rowId,on){ const sw=$('sheetwrap'); clearTimeout(peekT);
+  if(on){ if(!S.wall) return; sw.classList.add('peek'); document.querySelectorAll('.peekrow').forEach(r=>r.classList.toggle('active',r.id===rowId)); }
+  else peekT=setTimeout(()=>{ sw.classList.remove('peek'); document.querySelectorAll('.peekrow').forEach(r=>r.classList.remove('active')); },350); }
+[['wallVeil','rowVeil'],['wallBlur','rowBlur']].forEach(([id,row])=>{ const el=$(id);
+  ['pointerdown','touchstart'].forEach(ev=>el.addEventListener(ev,()=>peek(row,true),{passive:true}));
+  ['pointerup','pointercancel','touchend','touchcancel','change'].forEach(ev=>el.addEventListener(ev,()=>peek(row,false)));
+  el.addEventListener('keydown',()=>{ peek(row,true); peek(row,false); });
 });
 $('wallVeil').addEventListener('input',e=>{ if(!S.wall) return; S.wall.veil=Number(e.target.value)/100; renderWall(); save(); });
 $('wallBlur').addEventListener('input',e=>{ if(!S.wall) return; S.wall.blur=Number(e.target.value); renderWall(); save(); });
