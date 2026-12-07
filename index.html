@@ -243,6 +243,40 @@ table.cyc td{padding:7px 3px;border-bottom:1px dashed var(--line);font-family:va
 .dbar .tr i{position:absolute;top:0;bottom:0;border-radius:999px}
 .dbar b{font-family:var(--num);text-align:right;font-size:15px}
 .dbar.hl span:first-child{font-weight:800}
+/* presentation view */
+.showbtn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;border-radius:20px;padding:14px 16px;margin:6px 0 4px;color:#fff;font-size:17px;font-weight:700;text-align:left;
+  background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#6C7BFF));box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 30%,transparent)}
+.showbtn span{font-size:12px;font-weight:400;opacity:.9}
+.show{position:fixed;inset:0;z-index:26;background:var(--bg);overflow-y:auto;display:none;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.show.on{display:block;animation:pop .2s ease}
+.show-in{max-width:640px;margin:0 auto;padding:14px 16px 40px}
+.sh-head{border-radius:24px;padding:18px;color:#fff;background:linear-gradient(135deg,#22A897,#6C7BFF);position:relative}
+.sh-head h1{font-family:var(--cute);font-weight:400;font-size:26px;margin:0}
+.sh-head .en{font-family:var(--num);font-size:14px;opacity:.9}
+.sh-head .rg{font-family:var(--num);font-size:13px;margin-top:8px;opacity:.95}
+.sh-close{position:absolute;right:12px;top:12px;border:0;background:rgba(255,255,255,.25);color:#fff;border-radius:999px;padding:5px 12px;font-size:13px}
+.sh-big{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+.sh-card{background:var(--surface);border-radius:20px;padding:12px 14px;box-shadow:0 4px 16px rgba(40,40,90,.08)}
+.sh-card.hl{outline:2px solid color-mix(in srgb,var(--c-body) 50%,transparent)}
+.sh-card .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sh-card .t b{font-size:17px}
+.sh-card .t b span{font-family:var(--num);font-size:13px;color:var(--muted);margin-left:5px;font-weight:600}
+.sh-card .t .now{font-family:var(--num);font-size:26px;font-weight:700}
+.sh-card .t .now small{font-size:13px;color:var(--muted)}
+.sh-card .shs{font-family:var(--num);font-size:13px;color:var(--muted);margin:2px 0 4px}
+.sh-small{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.sh-small .sh-card .t b{font-size:15px}
+.sh-small .sh-card .t .now{font-size:20px}
+.sh-tbl{margin-top:14px;background:var(--surface);border-radius:20px;padding:10px 6px 6px;overflow-x:auto}
+.sh-tbl table{border-collapse:collapse;width:100%;font-family:var(--num);table-layout:auto}
+.sh-tbl th{font-size:12px;color:var(--muted);font-weight:600;padding:6px 3px;text-align:right;white-space:nowrap}
+.sh-tbl th:first-child,.sh-tbl td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+.sh-tbl td{font-size:15px;padding:9px 3px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+.sh-tbl td .c{display:block;font-family:var(--sans);font-size:10px;color:var(--muted)}
+.sh-tbl .hl{color:var(--c-body);font-weight:700}
+.sh-tbl tr.first td{background:color-mix(in srgb,var(--c-state) 6%,var(--surface))}
+.sh-tbl tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+.sh-foot{font-size:12px;color:var(--muted);text-align:center;margin-top:12px}
 /* body chart */
 .chart svg{width:100%;height:auto;display:block;overflow:visible}
 .chart .ax{font-size:10px;fill:var(--muted);font-family:var(--num)}
@@ -539,7 +573,8 @@ body.haswall .sync{color:var(--ink)}
     <div class="segtabs" id="bSeg"><button data-bs="circ" class="on">📏 围度</button><button data-bs="weigh">⚖️ 体重 · 体脂</button></div>
 
     <div class="bsub on" id="bs-circ">
-    <h2 style="margin-top:6px">📏 今天的围度 <span class="hint" style="margin:0;font-family:var(--sans)">单位 cm</span></h2>
+    <button class="showbtn" id="showOpen">🖼️ 展示模式<span>所有部位的折线图 + 每次的数字，适合截图给教练看</span></button>
+    <h2 style="margin-top:6px">📏 这天的围度 <span class="hint" style="margin:0;font-family:var(--sans)">单位 cm · 切换上面的日期可以看或改别的日子</span></h2>
     <div class="panel" style="margin-bottom:10px;padding:12px 14px">
       <div class="mrow" style="margin:0"><span class="k">测量时间</span><input type="time" id="mTime" style="min-height:34px;padding:3px 8px"><select id="mCtx" aria-label="测量条件" style="min-height:34px;padding:3px 8px"></select></div>
       <p class="hint" style="margin:6px 0 0">最好固定在早上起床、上完厕所、吃喝东西之前量，饭后腰围通常会大 1–3 cm。</p>
@@ -577,6 +612,7 @@ body.haswall .sync{color:var(--ink)}
     </div>
 
     <div class="bsub" id="bs-weigh">
+    <button class="showbtn" id="showWOpen">🖼️ 展示模式<span>体重、体脂率、脂肪量、去脂体重的折线图 + 每次的数字</span></button>
     <h2 id="weighTitle" style="margin-top:6px">⚖️ 体重与体脂</h2>
     <div class="panel" id="weighPanel">
       <p class="hint" id="weighHint"></p>
@@ -734,6 +770,7 @@ body.haswall .sync{color:var(--ink)}
       <div id="insList"></div>
     </div>
   </section>
+  <div class="show" id="show" role="dialog" aria-label="围度展示"><div class="show-in" id="showIn"></div></div>
   <div class="nview" id="nview" role="dialog" aria-label="查看碎碎念"><div class="nv-card" id="nvCard"></div></div>
 
   <!-- LIST -->
@@ -1540,6 +1577,55 @@ $('circCopy').onclick=async()=>{
   let ok=false; try{ await navigator.clipboard.writeText(text); ok=true; }catch(e){ try{ ta.select(); ok=document.execCommand('copy'); }catch(e2){} }
   toast(ok?'已复制，去 Claude 粘贴就行 🐰':'请长按下面的文字手动复制');
 };
+function renderShow(){
+  const w=$('showIn'); w.replaceChildren();
+  const ds=Object.keys(S.body).filter(s=>METRICS.some(m=>S.body[s][m.k]!=null)).sort();
+  const close=h('button',{class:'sh-close',onclick:()=>$('show').classList.remove('on')},'关闭 ✕');
+  w.append(h('div',{class:'sh-head'},close,h('h1',null,'围度变化'),h('div',{class:'en'},'Body measurements · cm'),
+    h('div',{class:'rg'},ds.length?(fmtShort(ds[0])+(ds.length>1?' – '+fmtShort(ds[ds.length-1]):'')+'　共 '+ds.length+' 次测量'):'还没有记录')));
+  if(!ds.length){ w.append(h('div',{class:'panel empty',style:'margin-top:12px'},'先记几次围度，这里就会生成可以展示的图表。')); return; }
+  const card=(m,big)=>{ const pts=seriesOf(m.k); const last=pts[pts.length-1], first=pts[0];
+    const d=pts.length>=2?Math.round((last.y-first.y)*10)/10:null;
+    return h('div',{class:'sh-card'+(m.hl?' hl':'')},
+      h('div',{class:'t'},h('b',null,m.name,h('span',null,m.en)),h('span',{class:'now'},last?last.y:'–',h('small',null,last?' cm':''))),
+      h('div',{class:'shs'},pts.length>=2?(first.y+' → '+last.y+' cm　'+(d>0?'+':'')+d+' cm　('+fmtShort(first.s)+' – '+fmtShort(last.s)+')'):pts.length===1?'只记了 1 次（'+fmtShort(first.s)+'）':'还没有记录'),
+      pts.length>=2?drawChart([pts],' cm',[m.hl?'var(--c-body)':'var(--c-journal)'],['']):null); };
+  w.append(h('div',{class:'sh-big'},METRICS.filter(m=>m.hl).map(m=>card(m,true))));
+  w.append(h('div',{class:'sh-small'},METRICS.filter(m=>!m.hl).map(m=>card(m,false))));
+  // table
+  const COLS=[...METRICS.filter(m=>m.hl),...METRICS.filter(m=>!m.hl)];
+  const head=h('tr',null,h('th',null,'日期'),...COLS.map(m=>h('th',{class:m.hl?'hl':''},m.name.replace('围',''),h('div',{style:'font-size:10px;font-weight:400'},m.en))));
+  const rows=ds.map((s,i)=>{ const o=S.body[s];
+    return h('tr',{class:i===0?'first':''},h('td',null,fmtShort(s),(o._time||o._ctx)?h('span',{class:'c'},[o._time,o._ctx].filter(Boolean).join(' ')):null),
+      ...COLS.map(m=>h('td',{class:m.hl?'hl':''},o[m.k]!=null?o[m.k]:'–'))); });
+  const tot=h('tr',{class:'tot'},h('td',null,'变化 Δ'),...COLS.map(m=>{ const p=seriesOf(m.k); if(p.length<2) return h('td',null,'–'); const d=Math.round((p[p.length-1].y-p[0].y)*10)/10; return h('td',{class:m.hl?'hl':'',style:'color:'+(d<0?'var(--good)':d>0?'var(--warn)':'var(--muted)')},(d>0?'+':'')+d); }));
+  w.append(h('div',{class:'sh-tbl'},h('table',null,h('thead',null,head),h('tbody',null,rows,tot))));
+  const cs=new Set(ds.map(s=>S.body[s]._ctx||'未填')); 
+  w.append(h('div',{class:'sh-foot'},(cs.size===1&&!cs.has('未填')?'测量条件：'+[...cs][0]+'　':'')+'小兔日记 🐰 · '+todayStr()));
+}
+function renderShowW(){
+  const w=$('showIn'); w.replaceChildren();
+  const ds=Object.keys(S.weigh).filter(s=>S.weigh[s].kg!=null||S.weigh[s].fat!=null).sort();
+  w.append(h('div',{class:'sh-head',style:'background:linear-gradient(135deg,#F28C28,#9B5CF6)'},h('button',{class:'sh-close',onclick:()=>$('show').classList.remove('on')},'关闭 ✕'),
+    h('h1',null,'体重 · 体脂变化'),h('div',{class:'en'},'Weight & body fat'),
+    h('div',{class:'rg'},ds.length?(fmtShort(ds[0])+(ds.length>1?' – '+fmtShort(ds[ds.length-1]):'')+'　共 '+ds.length+' 次称重'):'还没有记录')));
+  if(!ds.length){ w.append(h('div',{class:'panel empty',style:'margin-top:12px'},'先记几次体重，这里就会生成可以展示的图表。')); return; }
+  const items=[{k:'kg',n:'体重',en:'Weight',u:' kg',hl:true,c:'var(--c-body)'},{k:'fat',n:'体脂率',en:'Body fat',u:'%',hl:true,c:'var(--c-meals)'},{k:'fatkg',n:'脂肪量',en:'Fat mass',u:' kg',c:'var(--c-meals)'},{k:'lean',n:'去脂体重',en:'Lean mass',u:' kg',c:'var(--c-body)'}];
+  const card=it=>{ const pts=seriesOf(it.k), last=pts[pts.length-1], first=pts[0], d=pts.length>=2?Math.round((last.y-first.y)*10)/10:null;
+    return h('div',{class:'sh-card'+(it.hl?' hl':'')},h('div',{class:'t'},h('b',null,it.n,h('span',null,it.en)),h('span',{class:'now'},last?last.y:'–',h('small',null,last?it.u:''))),
+      h('div',{class:'shs'},pts.length>=2?(first.y+' → '+last.y+it.u+'　'+(d>0?'+':'')+d+it.u.trim()+'　('+fmtShort(first.s)+' – '+fmtShort(last.s)+')'):pts.length===1?'只有 1 次记录':'需要同一天的体重和体脂率'),
+      pts.length>=2?drawChart([pts],it.u,[it.c],['']):null); };
+  w.append(h('div',{class:'sh-big'},items.filter(i=>i.hl).map(card)),h('div',{class:'sh-small'},items.filter(i=>!i.hl).map(card)));
+  const head=h('tr',null,h('th',null,'日期 Date'),...items.map(i=>h('th',{class:i.hl?'hl':''},i.n,h('div',{style:'font-size:10px;font-weight:400'},i.en))));
+  const val=(s,k)=>{ const r=S.weigh[s]; if(k==='kg') return r.kg; if(k==='fat') return r.fat; if(r.kg==null||r.fat==null) return null; return k==='fatkg'?Math.round(r.kg*r.fat)/100:Math.round(r.kg*(100-r.fat))/100; };
+  const rows=ds.map((s,i)=>{ const r=S.weigh[s]; return h('tr',{class:i===0?'first':''},h('td',null,fmtShort(s)+' 周'+WD[parse(s).getDay()],(r.time||r.ctx)?h('span',{class:'c'},[r.time,r.ctx].filter(Boolean).join(' ')):null),
+    ...items.map(it=>{ const v=val(s,it.k); return h('td',{class:it.hl?'hl':''},v!=null?v:'–'); })); });
+  const tot=h('tr',{class:'tot'},h('td',null,'变化 Δ'),...items.map(it=>{ const p=seriesOf(it.k); if(p.length<2) return h('td',null,'–'); const d=Math.round((p[p.length-1].y-p[0].y)*10)/10; return h('td',{style:'color:'+(it.k==='lean'?(d<-0.3?'var(--warn)':'var(--good)'):(d<0?'var(--good)':d>0?'var(--warn)':'var(--muted)'))},(d>0?'+':'')+d); }));
+  w.append(h('div',{class:'sh-tbl'},h('table',null,h('thead',null,head),h('tbody',null,rows,tot))));
+  w.append(h('div',{class:'sh-foot'},'脂肪量 = 体重 × 体脂率　·　小兔日记 🐰 · '+todayStr()));
+}
+$('showWOpen').onclick=()=>{ renderShowW(); $('show').classList.add('on'); $('show').scrollTop=0; };
+$('showOpen').onclick=()=>{ renderShow(); $('show').classList.add('on'); $('show').scrollTop=0; };
 function renderBodyAll(){ if(!wbTouched) $('wbDate').value=wbDefault(); renderBodyChart(); renderBodyAnal(); renderCircChart(); renderCircDelta(); renderCircAnal(); }
 $('bodyCopy').onclick=async()=>{
   const c=cycles(), L=['我在做力量训练（有教练）同时减脂。下面是我自己记录的身体数据，请帮我：1) 评价体重、体脂率、脂肪量和去脂体重的变化；2) 判断目前的速度是否合适、有没有掉肌肉的迹象；3) 结合经期阶段解释波动；4) 给出接下来 4 周的建议。',''];
@@ -2284,7 +2370,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v19';
+const APP_VERSION='v21';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
