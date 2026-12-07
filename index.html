@@ -125,7 +125,9 @@ textarea.mnote{min-height:46px;resize:none;overflow:hidden;line-height:1.5;font:
 .bars .b i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:var(--accent);min-height:3px}
 .bars .b i.empty{background:var(--line)}
 .bars .b small{font-size:10px;color:var(--muted);font-family:var(--num)}
-.bars .b em{position:absolute;top:-2px;font-style:normal;font-size:11px}
+.bars .b em{position:static;font-style:normal;font-size:13px;line-height:1;margin-bottom:1px}
+.bars .b.dr i.empty{background:color-mix(in srgb,#B3264D 30%,var(--line))}
+.bars .b.dr small{color:#B3264D;font-weight:700}
 .bars .b.sel small{color:var(--ink);font-weight:700}
 details summary{cursor:pointer;color:var(--muted);font-size:14px}
 .wgrid{display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center;margin-top:10px}
@@ -513,7 +515,7 @@ body.haswall .sync{color:var(--ink)}
     <div class="panel" id="drink"></div>
 
     <h2>📊 最近 14 天</h2>
-    <div class="panel"><div class="bars" id="bars"></div><p class="hint" style="margin:8px 0 0">柱子上的 🍷 表示那天喝了酒。</p></div>
+    <div class="panel"><div class="bars" id="bars"></div><p class="hint" style="margin:8px 0 0">🍷 和红色日期表示那天喝了酒（标在喝酒那一天的柱子上）。</p></div>
 
     <h2>🥂 喝酒和第二天</h2>
     <div class="panel" id="drinkStats"></div>
@@ -1009,7 +1011,7 @@ function renderSummary(){
 function renderBars(){
   const wrap=$('bars'); wrap.replaceChildren();
   for(let i=13;i>=0;i--){ const s=addDays(cur,-i), c=compute(S.days[s]);
-    wrap.append(h('div',{class:'b'+(i===0?' sel':''),title:s+(c?' '+c.total+'分':' 未记录')},
+    wrap.append(h('div',{class:'b'+(i===0?' sel':'')+(drankOn(s)?' dr':''),title:s+(c?' '+c.total+'分':' 未记录')+(drankOn(s)?' · 喝了酒':'')},
       drankOn(s)?h('em',null,'🍷'):null,
       h('i',{class:c?'':'empty',style:'height:'+(c?Math.max(4,c.total*0.8):4)+'%'+(c?';background:'+verdict(c).col:'')}),
       h('small',null,parse(s).getDate()))); }
@@ -2282,7 +2284,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v18';
+const APP_VERSION='v19';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
