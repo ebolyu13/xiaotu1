@@ -255,7 +255,10 @@ details.mdet summary{font-size:13px;color:var(--accent);margin-top:8px;cursor:po
 .jtoday{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .jitem{position:relative;background:var(--surface);border-radius:16px;padding:10px 40px 10px 48px}
 .jitem .stk{position:absolute;left:12px;top:10px;font-size:24px}
-.jitem .tm{font-family:var(--num);font-size:12px;color:var(--accent);font-weight:600}
+.jitem .tm{font-family:var(--num);font-size:12px;color:var(--accent);font-weight:600;display:flex;align-items:center;gap:4px}
+.jitem .tm input,.jwhen input{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:600;padding:0;min-height:0;width:auto}
+.jwhen{display:flex;align-items:center;gap:6px;font-family:var(--num);font-size:13px;color:var(--accent);font-weight:600;margin:0 0 6px}
+.jwhen input{background:var(--bg);border-radius:10px;padding:2px 8px}
 .jitem p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
 .jitem .x{position:absolute;right:8px;top:8px;width:28px;height:28px;border:0;border-radius:50%;background:var(--bg);color:var(--muted);font-size:16px}
 .entry .sub{margin-top:6px}
@@ -559,6 +562,7 @@ body.haswall .sync{color:var(--ink)}
     <div class="panel">
       <div class="prompt" id="jPrompt"></div>
       <div class="stickers" id="stickers"></div>
+      <div class="jwhen">🕒 <span id="jDate"></span><input type="time" id="jTime" aria-label="时间"></div>
       <textarea class="paper" id="jText" placeholder="想到什么就写一条，一天写多少条都行～"></textarea>
       <div class="row" style="justify-content:space-between;gap:8px"><span class="hint" style="margin:0" id="jCount"></span><span class="row" style="gap:6px"><button class="chip" id="jShuffle">换个问题 🎲</button><button class="btn" id="jAdd" style="min-height:36px">记下这条 ✍️</button></span></div>
     </div>
@@ -1578,13 +1582,18 @@ function promptFor(s){ let n=0; for(const ch of s) n=(n*31+ch.charCodeAt(0))%997
 function notesOf(s){ const d=S.days[s]; if(!d) return [];
   if(d.note){ d.notes=d.notes||[]; d.notes.unshift({id:uid(),t:'',text:d.note,sticker:d.sticker||null}); delete d.note; save(); }
   return d.notes||[]; }
+let jTimeTouched=false;
+const jDateLabel = s => { const d=parse(s); return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+WD[d.getDay()]; };
 function jCountText(){ const v=$('jText').value, n=notesOf(cur).length; return (v.length?v.length+' 字　':'')+(n?'今天写了 '+n+' 条':'可写可不写'); }
 function renderJournal(){
+  if(renderJournal._d!==cur){ jTimeTouched=false; renderJournal._d=cur; }
   const d=S.days[cur]||{};
   $('jPrompt').textContent='✏️ '+PROMPTS[promptFor(cur)];
   const st=$('stickers'); st.replaceChildren();
   STICKERS.forEach(x=>st.append(h('button',{class:d.sticker===x?'on':'','aria-label':'贴纸 '+x,onclick:()=>{ const o=dayObj(); o.sticker=o.sticker===x?null:x; cleanDay(cur); save(); renderJournal(); }},x)));
   const ta=$('jText'); if(document.activeElement!==ta) ta.value=d.draft||'';
+  $('jDate').textContent=jDateLabel(cur);
+  if(!jTimeTouched) $('jTime').value=cur===todayStr()?nowHM():'';
   $('jCount').textContent=jCountText();
   renderJToday(); renderJList();
 }
@@ -1592,17 +1601,22 @@ function renderJToday(){
   const wrap=$('jToday'); wrap.replaceChildren();
   const ns=notesOf(cur).slice().reverse();
   ns.forEach(n=>wrap.append(h('div',{class:'jitem'},h('span',{class:'stk'},n.sticker||'📝'),
-    n.t?h('div',{class:'tm'},n.t):null, h('p',null,n.text),
+    (()=>{ const ti=h('input',{type:'time',value:n.t||'','aria-label':'修改时间'});
+      ti.addEventListener('change',()=>{ n.t=ti.value; save(); renderJToday(); renderJList(); });
+      return h('div',{class:'tm'},jDateLabel(cur),ti); })(), h('p',null,n.text),
     h('button',{class:'x','aria-label':'删除这条',onclick:()=>{ const o=dayObj(); o.notes=(o.notes||[]).filter(x=>x.id!==n.id); if(!o.notes.length) delete o.notes; cleanDay(cur); save(); renderJournal(); }},'×'))));
 }
 function addNote(){
   const ta=$('jText'), tx=ta.value.trim(); if(!tx) return;
   const o=dayObj(); notesOf(cur); o.notes=o.notes||[];
-  o.notes.push({id:uid(),t:cur===todayStr()?nowHM():'',text:tx,sticker:o.sticker||null});
-  delete o.draft; ta.value=''; save(); renderJournal(); toast('记下了 📝');
+  o.notes.push({id:uid(),t:$('jTime').value||(cur===todayStr()?nowHM():''),text:tx,sticker:o.sticker||null});
+  o.notes.sort((a,b)=>(a.t||'')<(b.t||'')?-1:(a.t||'')>(b.t||'')?1:0);
+  delete o.draft; ta.value=''; jTimeTouched=false; save(); renderJournal(); toast('记下了 📝');
 }
 $('jText').addEventListener('input',e=>{ const o=dayObj(); if(e.target.value) o.draft=e.target.value; else delete o.draft; cleanDay(cur); save(); $('jCount').textContent=jCountText(); });
 $('jAdd').onclick=addNote;
+$('jTime').addEventListener('change',()=>{ jTimeTouched=!!$('jTime').value; });
+$('jText').addEventListener('focus',()=>{ if(!jTimeTouched&&cur===todayStr()) $('jTime').value=nowHM(); });
 $('jShuffle').onclick=()=>{ promptIdx++; $('jPrompt').textContent='✏️ '+PROMPTS[promptFor(cur)]; };
 function renderJList(){
   const wrap=$('jList'); wrap.replaceChildren();
@@ -1827,7 +1841,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v9';
+const APP_VERSION='v10';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
