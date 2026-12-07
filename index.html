@@ -872,11 +872,20 @@ function renderDrink(){
   const cups=h('b',null,dr.cups+' 杯');
   const step=(dlt)=>{ dr.cups=Math.max(0.5,Math.round(((dr.cups||1)+dlt)*2)/2); cups.textContent=dr.cups+' 杯'; save(); renderDrinkStats(); };
   const tm=h('input',{type:'time',value:dr.time||'','aria-label':'大概几点'}); tm.addEventListener('change',()=>{ dr.time=tm.value; save(); });
+  const moveTo=(t)=>{ if(!t||t===cur) return; if(t>todayStr()){ toast('不能记到未来的日子哦'); dt.value=cur; return; }
+    const o=dayObj(), mv=o.drink; delete o.drink; cleanDay(cur);
+    const to=dayObj(t);
+    if(to.drink&&to.drink.yes){ to.drink.cups=(Number(to.drink.cups)||0)+(Number(mv.cups)||0); if(mv.note) to.drink.note=[to.drink.note,mv.note].filter(Boolean).join('；'); if(!to.drink.kind) to.drink.kind=mv.kind; if(!to.drink.time) to.drink.time=mv.time; }
+    else to.drink=mv;
+    save(); setDate(t); toast('已记到 '+fmtShort(t)+' 周'+WD[parse(t).getDay()]+' 🍷'); };
+  const dt=h('input',{type:'date',value:cur,max:todayStr(),'aria-label':'哪天喝的'}); dt.addEventListener('change',()=>moveTo(dt.value));
+  const yBtn=h('button',{class:'chip',onclick:()=>moveTo(addDays(cur,-1))},'← 前一天');
   const nt=h('input',{type:'text',placeholder:'和谁、在哪（可选）',value:dr.note||'',style:'width:100%'}); nt.addEventListener('input',()=>{ dr.note=nt.value; save(); });
   wrap.append(h('div',{class:'lab'},'喝的什么'),kinds,
     h('div',{class:'row',style:'margin-top:12px;justify-content:space-between'},
       h('div',null,h('div',{class:'lab',style:'margin:0 0 4px'},'多少（一杯≈一个标准杯）'),h('div',{class:'stepper'},h('button',{onclick:()=>step(-0.5),'aria-label':'少一点'},'−'),cups,h('button',{onclick:()=>step(0.5),'aria-label':'多一点'},'+'))),
       h('div',null,h('div',{class:'lab',style:'margin:0 0 4px'},'大概几点'),tm)),
+    h('div',{style:'margin-top:12px'},h('div',{class:'lab',style:'margin:0 0 4px'},'哪天喝的'),h('div',{class:'row',style:'gap:8px;flex-wrap:wrap'},dt,yBtn)),
     h('div',{style:'margin-top:12px'},nt),
     h('p',{class:'hint',style:'margin:10px 0 0'},'明天打开时会问你第二天的感觉 🌅'));
 }
@@ -1841,7 +1850,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v10';
+const APP_VERSION='v11';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
