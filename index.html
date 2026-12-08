@@ -674,7 +674,7 @@ body.haswall .sync{color:var(--ink)}
     <h2>💊 每日营养</h2>
     <div class="panel" id="supp"></div>
     <div class="panel" id="meals"></div>
-    <div id="repOv"><p>长按图片可以保存，或者点「分享」直接发给教练</p><div class="sc"><img id="repImg" alt="饮食报告图片"></div><div class="row" style="gap:8px"><button class="btn" id="repShare">分享</button><button class="btn ghost" id="repClose" style="background:#fff">关闭</button></div></div>
+    <div id="repOv"><p id="repTip">点「分享」可以直接发微信给教练，或者先「保存到手机」</p><div class="sc"><img id="repImg" alt="饮食报告图片"></div><div class="row" style="gap:8px;justify-content:center"><button class="btn" id="repShare">分享</button><button class="btn" id="repSave" style="background:#22A897">保存到手机</button><button class="btn ghost" id="repClose" style="background:#fff">关闭</button></div></div>
     <p class="hint" id="mealHint"></p>
     <h2>📈 减脂分析</h2>
     <div class="segtabs" id="fatRange" style="margin-top:0"><button data-r="7" class="on">最近 7 天</button><button data-r="14">14 天</button><button data-r="28">28 天</button></div>
@@ -1397,10 +1397,25 @@ async function makeReportImage(s){
   cv.toBlob(b=>{ repBlob=b; const url=URL.createObjectURL(b); $('repImg').src=url; $('repOv').classList.add('on'); },'image/jpeg',0.9);
 }
 $('repClose').onclick=()=>$('repOv').classList.remove('on');
-$('repShare').onclick=async()=>{ if(!repBlob) return; const f=new File([repBlob],'food-'+cur+'.jpg',{type:'image/jpeg'});
+const blobB64=b=>new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(String(fr.result).split(',')[1]); fr.readAsDataURL(b); });
+async function repSaveToPhone(){ if(!repBlob) return;
+  if(window.XiaotuAndroid&&window.XiaotuAndroid.saveFile){ window.XiaotuAndroid.saveFile('food-'+cur+'.jpg','image/jpeg',await blobB64(repBlob)); toast('选一个位置保存，比如「图片」或「下载」'); return; }
+  try{ const a=h('a',{href:URL.createObjectURL(repBlob),download:'food-'+cur+'.jpg'}); document.body.append(a); a.click(); a.remove(); toast('已保存到「下载」'); }catch(e){ toast('请长按图片保存'); } }
+$('repSave').onclick=repSaveToPhone;
+$('repShare').onclick=async()=>{ if(!repBlob) return;
+  if(window.XiaotuAndroid){
+    if(typeof window.XiaotuAndroid.shareFile==='function'){ window.XiaotuAndroid.shareFile('food-'+cur+'.jpg','image/jpeg',await blobB64(repBlob)); return; }
+    toast('更新小兔 App 到 1.3 版就能直接分享，先帮你保存到手机'); repSaveToPhone(); return; }
+  const f=new File([repBlob],'food-'+cur+'.jpg',{type:'image/jpeg'});
   try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:'Food log '+cur}); return; } }catch(e){ if(e.name==='AbortError') return; }
   try{ const a=h('a',{href:URL.createObjectURL(repBlob),download:'food-'+cur+'.jpg'}); document.body.append(a); a.click(); a.remove(); toast('已尝试保存，没反应的话就长按图片保存'); }catch(e){ toast('请长按图片保存'); } };
 
+window.xiaotuBack=function(){
+  const cand=[['repOv','on'],['show','on'],['nview','on'],['lightbox','on'],['sheetwrap','on']];
+  for(const [id,cls] of cand){ const el=document.getElementById(id); if(el&&el.classList.contains(cls)){ if(id==='nview'&&typeof closeNote==='function') closeNote(); else el.classList.remove(cls); return true; } }
+  if(document.body.dataset.tab&&document.body.dataset.tab!=='state'){ const b=document.querySelector('nav.tabs button[data-tab=state]'); if(b){ b.click(); return true; } }
+  return false;
+};
 /* ---------- body trend ---------- */
 document.querySelectorAll('#bSeg button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('#bSeg button').forEach(x=>x.classList.toggle('on',x===b));
@@ -2426,7 +2441,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v23';
+const APP_VERSION='v24';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
