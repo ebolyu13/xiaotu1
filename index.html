@@ -214,6 +214,15 @@ table.cyc td{padding:7px 3px;border-bottom:1px dashed var(--line);font-family:va
 .mlab.hl .en{font-size:12px;font-weight:700;color:var(--accent)}
 .metric.hlm{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent)}
 .metric.hlm input{font-weight:700;font-size:17px;font-family:var(--num)}
+/* todos */
+.tdrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.tdf{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.tdf input{width:100%}
+ul.items li .txt.tap{cursor:pointer}
+.tdal{font-size:13px;margin-left:2px}
+.tded{flex:1;display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.tded input[type=text]{width:100%}
+.tded .row{gap:6px;flex-wrap:wrap}
 /* body sub-views + record cards */
 .bsub{display:none}.bsub.on{display:block;animation:pop .25s ease}
 .rec{background:var(--surface);border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 8%,transparent);position:relative}
@@ -777,11 +786,18 @@ body.haswall .sync{color:var(--ink)}
   <section class="tab" id="tab-list">
     <div class="segtabs"><button data-sub="todo" class="on">✅ 待办</button><button data-sub="tidy">🧺 待整理</button><button data-sub="archive">📁 归档</button></div>
     <div class="sub on" id="sub-todo">
-      <div class="panel"><div class="addrow">
-        <input type="text" id="todoText" placeholder="要做的事…">
-        <input type="date" id="todoDate" aria-label="截止日期（可选）">
-        <button class="btn" id="todoAdd">添加</button>
-      </div></div>
+      <div class="panel">
+        <input type="text" id="todoText" placeholder="要做的事…" style="width:100%">
+        <div class="tdrow">
+          <label class="tdf"><span>📅 日期</span><input type="date" id="todoDate" aria-label="日期（可选）"></label>
+          <label class="tdf"><span>🕒 时间</span><input type="time" id="todoTime" aria-label="时间（可选）"></label>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:10px">
+          <button class="chip" id="todoAlarm" aria-pressed="false">⏰ 顺便定闹钟</button>
+          <button class="btn" id="todoAdd">添加</button>
+        </div>
+        <p class="hint" style="margin:8px 0 0">日期和时间都可以不填。点已经写好的事情就能修改。</p>
+      </div>
       <div class="panel"><ul class="items" id="todoList"></ul></div>
     </div>
     <div class="sub" id="sub-tidy">
@@ -2159,19 +2175,57 @@ $('insAdd').onclick=()=>{ const tx=$('insText').value.trim(); if(!tx){ toast('�
   $('insText').value=''; insStk=null; save(); renderInsights(); confetti(); toast('贴上墙啦 📌'); };
 
 /* ---------- todos ---------- */
+let todoEdit=null, todoAlarmOn=false;
+const isApp=()=>!!window.XiaotuAndroid;
+const canAlarm=()=>!!(window.XiaotuAndroid&&typeof window.XiaotuAndroid.setAlarm==='function');
+function dueLabel(it){ if(!it.due&&!it.time) return null; const t=todayStr();
+  let lab=''; if(it.due){ const dd=diffDays(t,it.due); lab=dd<0?'逾期 '+(-dd)+' 天':dd===0?'今天':dd===1?'明天':dd===2?'后天':fmtShort(it.due); }
+  return (lab+(it.time?' '+it.time:'')).trim(); }
+function setAlarmFor(it){
+  if(!it.time){ toast('先填一个时间，才能定闹钟'); return false; }
+  if(!canAlarm()){ toast(isApp()?'要先更新小兔 App（1.2 版）才能定闹钟':'在小兔 App 里才能直接定闹钟'); return false; }
+  const [H,M]=it.time.split(':').map(Number);
+  const now=new Date(); const when=it.due?parse(it.due):new Date(now.getFullYear(),now.getMonth(),now.getDate()); when.setHours(H,M,0,0);
+  if(!it.due&&when<now) when.setDate(when.getDate()+1);
+  const hrs=(when-now)/3600000;
+  if(hrs<0){ toast('这个时间已经过了'); return false; }
+  if(hrs<=24){ window.XiaotuAndroid.setAlarm(H,M,it.text.slice(0,60)); toast('正在打开闹钟 ⏰'); }
+  else if(typeof window.XiaotuAndroid.addCalendar==='function'){ window.XiaotuAndroid.addCalendar(it.text.slice(0,80),when.getTime()); toast('闹钟只能定 24 小时内的，已帮你打开日历提醒 📅'); }
+  else { toast('闹钟只能定 24 小时内的时间'); return false; }
+  it.alarm=true; save(); return true;
+}
 function renderTodos(){
   const ul=$('todoList'), t=todayStr(); ul.replaceChildren();
+  $('todoAlarm').classList.toggle('on',todoAlarmOn); $('todoAlarm').setAttribute('aria-pressed',String(todoAlarmOn));
   if(!S.todos.length){ ul.append(h('li',{class:'empty',style:'justify-content:center'},'没有待办，轻松一下 🌿')); return; }
-  const key=x=>x.due||'9999';
+  const key=x=>(x.due||'9999')+(x.time||'99:99');
   const sorted=S.todos.slice().sort((a,b)=>(a.done-b.done)||(key(a)<key(b)?-1:key(a)>key(b)?1:0)||(a.created-b.created));
-  for(const it of sorted){ let dueEl=null;
-    if(it.due){ const dd=diffDays(t,it.due); const lab=dd<0?'逾期 '+(-dd)+' 天':dd===0?'今天':dd===1?'明天':fmtShort(it.due);
-      dueEl=h('span',{class:'due'+(!it.done&&dd<0?' late':!it.done&&dd<=1?' soon':'')},lab); }
+  for(const it of sorted){
+    if(todoEdit===it.id){
+      const tx=h('input',{type:'text',value:it.text,'aria-label':'内容'}), dt=h('input',{type:'date',value:it.due||'','aria-label':'日期'}), tm=h('input',{type:'time',value:it.time||'','aria-label':'时间'});
+      const commit=()=>{ const v=tx.value.trim(); if(!v){ toast('内容不能为空'); return false; } const changedTime=(it.time||'')!==tm.value||(it.due||'')!==dt.value; it.text=v; it.due=dt.value||null; it.time=tm.value||null; if(changedTime) it.alarm=false; save(); return true; };
+      ul.append(h('li',null,h('div',{class:'tded'},tx,
+        h('div',{class:'tdrow',style:'margin:0'},h('label',{class:'tdf'},h('span',null,'📅 日期'),dt),h('label',{class:'tdf'},h('span',null,'🕒 时间'),tm)),
+        h('div',{class:'row',style:'justify-content:space-between'},
+          h('button',{class:'chip',onclick:()=>{ if(commit()){ setAlarmFor(it); todoEdit=null; renderTodos(); } }},'⏰ 定闹钟'),
+          h('span',{class:'row'},h('button',{class:'btn ghost',style:'min-height:36px',onclick:()=>{ todoEdit=null; renderTodos(); }},'取消'),h('button',{class:'btn',style:'min-height:36px',onclick:()=>{ if(commit()){ todoEdit=null; renderTodos(); toast('改好了'); } }},'保存'))))));
+      setTimeout(()=>tx.focus(),0); continue;
+    }
+    let dueEl=null; const lab=dueLabel(it);
+    if(lab){ const dd=it.due?diffDays(t,it.due):0; dueEl=h('span',{class:'due'+(!it.done&&it.due&&dd<0?' late':!it.done&&(!it.due||dd<=1)?' soon':'')},lab,it.alarm?h('span',{class:'tdal'},'⏰'):null); }
     const cb=h('input',{type:'checkbox',class:'chk','aria-label':'完成',onchange:()=>{ it.done=!it.done; save(); renderTodos(); if(it.done){ confetti(); toast('完成一件 ✅'); } }}); cb.checked=!!it.done;
-    ul.append(h('li',{class:it.done?'done':''},cb,h('span',{class:'txt'},it.text),dueEl,h('button',{class:'del','aria-label':'删除',onclick:()=>{ S.todos=S.todos.filter(x=>x.id!==it.id); save(); renderTodos(); }},'×'))); }
+    ul.append(h('li',{class:it.done?'done':''},cb,h('span',{class:'txt tap',title:'点一下修改',onclick:()=>{ todoEdit=it.id; renderTodos(); }},it.text),dueEl,
+      h('button',{class:'del','aria-label':'删除',onclick:()=>{ if(todoDelArm!==it.id){ todoDelArm=it.id; toast('再点一次 × 删除'); setTimeout(()=>{ if(todoDelArm===it.id) todoDelArm=null; },3000); return; } todoDelArm=null; S.todos=S.todos.filter(x=>x.id!==it.id); save(); renderTodos(); }},'×'))); }
 }
-function addTodo(){ const tx=$('todoText').value.trim(); if(!tx) return; S.todos.push({id:uid(),text:tx,due:$('todoDate').value||null,done:false,created:Date.now()}); $('todoText').value=''; $('todoDate').value=''; save(); renderTodos(); }
+let todoDelArm=null;
+function addTodo(){ const tx=$('todoText').value.trim(); if(!tx){ toast('先写要做的事'); return; }
+  const it={id:uid(),text:tx,due:$('todoDate').value||null,time:$('todoTime').value||null,done:false,created:Date.now()};
+  S.todos.push(it); save();
+  if(todoAlarmOn) setAlarmFor(it);
+  $('todoText').value=''; $('todoDate').value=''; $('todoTime').value=''; todoAlarmOn=false; renderTodos(); }
 $('todoAdd').onclick=addTodo; $('todoText').addEventListener('keydown',e=>{ if(e.key==='Enter') addTodo(); });
+$('todoAlarm').onclick=()=>{ todoAlarmOn=!todoAlarmOn; if(todoAlarmOn&&!$('todoTime').value) toast('记得填时间，闹钟会按这个时间定'); if(todoAlarmOn&&!canAlarm()) toast(isApp()?'要先更新小兔 App（1.2 版）才能定闹钟':'在小兔 App 里才能直接定闹钟'); renderTodos(); };
+$('todoTime').addEventListener('change',()=>{ if($('todoTime').value&&!$('todoDate').value) $('todoDate').value=todayStr(); });
 
 /* ---------- tidy ---------- */
 function renderTidy(){
@@ -2370,7 +2424,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v21';
+const APP_VERSION='v22';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
