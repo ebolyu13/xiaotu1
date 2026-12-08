@@ -2179,7 +2179,9 @@ let todoEdit=null, todoAlarmOn=false;
 const isApp=()=>!!window.XiaotuAndroid;
 const canAlarm=()=>!!(window.XiaotuAndroid&&typeof window.XiaotuAndroid.setAlarm==='function');
 function dueLabel(it){ if(!it.due&&!it.time) return null; const t=todayStr();
-  let lab=''; if(it.due){ const dd=diffDays(t,it.due); lab=dd<0?'逾期 '+(-dd)+' 天':dd===0?'今天':dd===1?'明天':dd===2?'后天':fmtShort(it.due); }
+  let lab=''; if(it.due){ const dd=diffDays(t,it.due);
+    if(it.done) lab=dd===0?'今天':dd===-1?'昨天':fmtShort(it.due);
+    else lab=dd<0?'逾期 '+(-dd)+' 天':dd===0?'今天':dd===1?'明天':dd===2?'后天':fmtShort(it.due); }
   return (lab+(it.time?' '+it.time:'')).trim(); }
 function setAlarmFor(it){
   if(!it.time){ toast('先填一个时间，才能定闹钟'); return false; }
@@ -2213,7 +2215,7 @@ function renderTodos(){
     }
     let dueEl=null; const lab=dueLabel(it);
     if(lab){ const dd=it.due?diffDays(t,it.due):0; dueEl=h('span',{class:'due'+(!it.done&&it.due&&dd<0?' late':!it.done&&(!it.due||dd<=1)?' soon':'')},lab,it.alarm?h('span',{class:'tdal'},'⏰'):null); }
-    const cb=h('input',{type:'checkbox',class:'chk','aria-label':'完成',onchange:()=>{ it.done=!it.done; save(); renderTodos(); if(it.done){ confetti(); toast('完成一件 ✅'); } }}); cb.checked=!!it.done;
+    const cb=h('input',{type:'checkbox',class:'chk','aria-label':'完成',onchange:()=>{ it.done=!it.done; if(it.done) it.doneAt=todayStr(); else delete it.doneAt; save(); renderTodos(); if(it.done){ confetti(); toast('完成一件 ✅'); } }}); cb.checked=!!it.done;
     ul.append(h('li',{class:it.done?'done':''},cb,h('span',{class:'txt tap',title:'点一下修改',onclick:()=>{ todoEdit=it.id; renderTodos(); }},it.text),dueEl,
       h('button',{class:'del','aria-label':'删除',onclick:()=>{ if(todoDelArm!==it.id){ todoDelArm=it.id; toast('再点一次 × 删除'); setTimeout(()=>{ if(todoDelArm===it.id) todoDelArm=null; },3000); return; } todoDelArm=null; S.todos=S.todos.filter(x=>x.id!==it.id); save(); renderTodos(); }},'×'))); }
 }
@@ -2424,7 +2426,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v22';
+const APP_VERSION='v23';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
