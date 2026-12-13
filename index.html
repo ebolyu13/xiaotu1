@@ -1514,10 +1514,10 @@ function cycleCompare(all,runs,unit){
   const at=(a,b)=>all.filter(p=>p.s>=a&&p.s<=b), r1=v=>Math.round(v*10)/10, sg=v=>(v>0?'+':'')+r1(v);
   const rows=[];
   runs.slice().reverse().forEach(r=>{ const e=addDays(r.start,r.len-1);
-    const pre=at(addDays(r.start,-7),addDays(r.start,-1)).pop(), base=at(addDays(r.start,-14),addDays(r.start,-8)).pop(), post=at(addDays(e,1),addDays(e,7))[0];
+    const pre=at(addDays(r.start,-14),addDays(r.start,-1)).pop(), base=at(addDays(r.start,-21),addDays(r.start,-15)).pop(), post=at(addDays(e,1),addDays(e,7))[0];
     if(!pre&&!post) return;
     const bits=[];
-    if(pre) bits.push('经前 '+pre.y+unit+(base?'（比再前一周 '+sg(pre.y-base.y)+'）':''));
+    if(pre) bits.push('经前 '+pre.y+unit+(base?'（比经前两周开始前 '+sg(pre.y-base.y)+'）':''));
     if(post) bits.push('经后 '+post.y+unit+(pre?'（比经前 '+sg(post.y-pre.y)+'）':''));
     else if(pre&&r===runs[runs.length-1]) bits.push('经后还没称');
     rows.push(h('li',null,h('b',null,fmtShort(r.start)+' 那次：'),bits.join('，'))); });
@@ -1531,8 +1531,9 @@ function renderBodyChart(){
   const f=a=>a.filter(p=>p.s>=cut);
   let chart, info='';
   const runs=cycles().runs, pb=[];
-  runs.forEach(r=>{ const e=addDays(r.start,r.len-1);
-    pb.push({start:addDays(r.start,-7),end:addDays(r.start,-1),lab:'经前',fill:'var(--c-meals)',op:.16});
+  runs.forEach((r,i)=>{ const e=addDays(r.start,r.len-1), pe=i?addDays(runs[i-1].start,runs[i-1].len-1+7):null;
+    let ps=addDays(r.start,-14); if(pe&&ps<=pe) ps=addDays(pe,1);
+    if(ps<r.start) pb.push({start:ps,end:addDays(r.start,-1),lab:'经前',fill:'var(--c-meals)',op:.16});
     pb.push({start:r.start,end:e,lab:'经期',fill:'var(--ink)',op:.10});
     pb.push({start:addDays(e,1),end:addDays(e,7),lab:'经后',fill:'var(--c-body)',op:.10}); });
   if(bcMetric==='comp'){ const fk=f(seriesOf('fatkg')), ln=f(seriesOf('lean'));
@@ -1547,7 +1548,7 @@ function renderBodyChart(){
     if(pts.length>=2){ const d=Math.round((pts[pts.length-1].y-pts[0].y)*10)/10; info=pts.length+' 次记录，共 '+(d>0?'+':'')+d+map[1].trim()+(info?'　'+info:''); }
     else info='至少 2 次记录才能画出趋势';
   }
-  $('bcInfo').textContent=info+(bcMetric!=='comp'?'　虚线＝趋势':'')+(runs.length?'　橙＝经前一周 灰＝经期 绿＝经后一周':''); renderRange();
+  $('bcInfo').textContent=info+(bcMetric!=='comp'?'　虚线＝趋势':'')+(runs.length?'　橙＝经前两周 灰＝经期 绿＝经后一周':''); renderRange();
 }
 function renderRange(){ const r=$('bcRange'); r.replaceChildren(); [[0,'全部'],[12,'12 周'],[6,'6 周']].forEach(([v,l])=>r.append(h('button',{class:'chip'+(bcWeeks===v?' on':''),onclick:()=>{ bcWeeks=v; renderBodyChart(); }},l))); }
 function renderBodyAnal(){
@@ -2510,7 +2511,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v28';
+const APP_VERSION='v29';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
