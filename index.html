@@ -229,10 +229,18 @@ ul.items li .txt.tap{cursor:pointer}
 /* body sub-views + record cards */
 .bsub{display:none}.bsub.on{display:block;animation:pop .25s ease}
 .rec{background:var(--surface);border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 8%,transparent);position:relative}
-.rec-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding-right:32px}
+.rec-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding-right:96px}
 .rec-h .d{font-size:17px;font-weight:700}
 .rec-h .c{font-size:13px;color:var(--muted)}
 .rec .del{position:absolute;right:10px;top:10px}
+.rec .edt{position:absolute;right:52px;top:10px;border:none;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600}
+.rec.editing{outline:2px solid var(--accent)}
+.wedit{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.wedit label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.wedit input,.wedit select{font-size:17px;width:100%;box-sizing:border-box}
+.wedit .acts{grid-column:1/-1;display:flex;gap:8px}
+.wedit .acts .btn{flex:1}
+.wedit .msg{grid-column:1/-1;font-size:13px;color:var(--accent);min-height:0}
 .rec-w{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}
 .rec-w .v{font-family:var(--num);font-size:28px;font-weight:700;line-height:1.1}
 .rec-w .v small{font-size:15px;font-weight:600;color:var(--muted);margin-left:2px}
@@ -1223,7 +1231,7 @@ function renderMetrics(){
   }
 }
 function nextWed(s){ const d=parse(s); return addDays(s,(3-d.getDay()+7)%7); }
-let weighShow=12, delArm=null;
+let weighShow=12, delArm=null, weighEdit=null;
 function renderWeighCond(){ const r=S.weigh[cur]||{}; $('wTime').value=r.time||''; fillCtx($('wCtx'),r.ctx||''); }
 $('wTime').addEventListener('change',e=>{ const o=S.weigh[cur]; if(!o){ toast('先填体重或体脂'); e.target.value=''; return; } if(e.target.value) o.time=e.target.value; else delete o.time; save(); renderWeighLog(); });
 $('wCtx').addEventListener('change',e=>{ const o=S.weigh[cur]; if(!o){ toast('先填体重或体脂'); e.target.value=''; return; } if(e.target.value) o.ctx=e.target.value; else delete o.ctx; save(); renderWeighLog(); });
@@ -1233,6 +1241,7 @@ function renderWeighLog(){
   const log=$('weighLog'); log.replaceChildren(); const ds=Object.keys(S.weigh).sort().reverse();
   if(!ds.length){ log.append(h('div',{class:'panel empty'},'还没有称重记录，在上面记一次或者补录以前的吧')); return; }
   ds.slice(0,weighShow).forEach((s,i)=>{ const r=S.weigh[s], prev=ds[i+1]?S.weigh[ds[i+1]]:null;
+    if(weighEdit===s){ log.append(weighEditor(s,r)); return; }
     const fk=r.kg!=null&&r.fat!=null?Math.round(r.kg*r.fat)/100:null, pfk=prev&&prev.kg!=null&&prev.fat!=null?Math.round(prev.kg*prev.fat)/100:null;
     log.append(h('div',{class:'rec'},
       h('div',{class:'rec-h'},h('span',{class:'d'},yrLabel(s)),(r.time||r.ctx)?h('span',{class:'c'},[r.time,r.ctx].filter(Boolean).join(' · ')):null),
@@ -1240,8 +1249,27 @@ function renderWeighLog(){
         h('div',null,h('div',{class:'lb'},'体重'),h('div',{class:'v'},r.kg??'–',h('small',null,'kg')),prev&&r.kg!=null&&prev.kg!=null?dpill(r.kg-prev.kg,' kg',true):null),
         h('div',null,h('div',{class:'lb'},'体脂率'),h('div',{class:'v'},r.fat??'–',h('small',null,'%')),prev&&r.fat!=null&&prev.fat!=null?dpill(r.fat-prev.fat,'%',true):null),
         fk!=null?h('div',null,h('div',{class:'lb'},'脂肪量'),h('div',{class:'v',style:'font-size:22px'},fk,h('small',null,'kg')),pfk!=null?dpill(fk-pfk,' kg',true):null):null),
+      h('button',{class:'edt','aria-label':'修改这条',onclick:()=>{ weighEdit=s; renderWeighLog(); }},'✏️ 改'),
       h('button',{class:'del','aria-label':'删除这条',onclick:()=>{ if(delArm!==s){ delArm=s; toast('再点一次 × 删除 '+fmtShort(s)); setTimeout(()=>{ if(delArm===s) delArm=null; },3000); return; } delArm=null; delete S.weigh[s]; save(); renderWeigh(); renderBodyAll(); }},'×'))); });
   if(ds.length>weighShow) log.append(h('button',{class:'btn ghost',style:'width:100%',onclick:()=>{ weighShow+=12; renderWeighLog(); }},'显示更多（还有 '+(ds.length-weighShow)+' 条）'));
+}
+function weighEditor(s,r){
+  const inp=(type,val,extra)=>{ const e=h('input',Object.assign({type},extra||{})); e.value=val??''; return e; };
+  const dt=inp('date',s), tm=inp('time',r.time), kg=inp('number',r.kg,{step:'0.1',inputmode:'decimal'}), ft=inp('number',r.fat,{step:'0.1',inputmode:'decimal'});
+  const cx=h('select'); fillCtx(cx,r.ctx||''); const msg=h('div',{class:'msg'}); let overArm=false;
+  const lab=(t,e)=>h('label',null,t,e);
+  const saveIt=()=>{ const ns=dt.value; if(!ns){ msg.textContent='先选日期'; return; }
+    if(kg.value===''&&ft.value===''){ msg.textContent='体重和体脂至少填一个'; return; }
+    const k=kg.value===''?null:Number(kg.value), f=ft.value===''?null:Number(ft.value);
+    if(k!=null&&(k<25||k>250)){ msg.textContent='体重看起来不太对，检查一下单位是 kg'; return; }
+    if(f!=null&&(f<3||f>70)){ msg.textContent='体脂率应该在 3–70% 之间'; return; }
+    if(ns!==s&&S.weigh[ns]&&!overArm){ overArm=true; msg.textContent=fmtShort(ns)+' 已经有一条记录了，再点一次「保存」会替换掉它'; return; }
+    const o={}; if(k!=null) o.kg=k; if(f!=null) o.fat=f; if(tm.value) o.time=tm.value; if(cx.value) o.ctx=cx.value;
+    if(ns!==s) delete S.weigh[s]; S.weigh[ns]=o; weighEdit=null; save(); renderWeigh(); renderBodyAll(); toast('已保存 '+fmtShort(ns)+(ns!==s?'（从 '+fmtShort(s)+' 移过来）':'')); };
+  return h('div',{class:'rec editing'},
+    h('div',{class:'rec-h',style:'padding-right:0'},h('span',{class:'d'},'修改 '+yrLabel(s))),
+    h('div',{class:'wedit'},lab('日期',dt),lab('称重时间',tm),lab('体重 (kg)',kg),lab('体脂率 (%)',ft),h('label',{style:'grid-column:1/-1'},'条件',cx),msg,
+      h('div',{class:'acts'},h('button',{class:'btn ghost',onclick:()=>{ weighEdit=null; renderWeighLog(); }},'取消'),h('button',{class:'btn',onclick:saveIt},'保存'))));
 }
 function renderWeigh(){
   const isWed=parse(cur).getDay()===3, rec=S.weigh[cur]||{};
@@ -2458,7 +2486,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v26';
+const APP_VERSION='v27';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
