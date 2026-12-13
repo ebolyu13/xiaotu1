@@ -195,6 +195,8 @@ table.log td.n{font-family:var(--num)}
 .cal button.bkp{background:color-mix(in srgb,var(--accent) 28%,transparent);border:1.5px solid var(--accent);color:var(--ink)}
 .bk{margin-top:14px;padding-top:12px;border-top:1.5px dashed color-mix(in srgb,var(--accent) 35%,transparent)}
 .bk>b{font-size:16px}
+.cyccmp ul{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
+.cyccmp b{font-weight:600}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:10px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:4px}
 table.cyc{width:100%;border-collapse:collapse;font-size:13px}
@@ -1491,8 +1493,8 @@ function drawChart(series,unit,colors,names,bands){
   const X=s=>L+(diffDays(x0,s)/span)*(W-L-R), Y=v=>T+(1-(v-mn)/(mx-mn))*(H-T-B);
   const svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'趋势图'});
   (bands||[]).forEach(b=>{ const dw=(W-L-R)/span, a=Math.max(L,X(b.start)-dw/2), z=Math.min(W-R,X(b.end)+dw/2); if(z<=a) return;
-    svg.append(svgEl('rect',{x:a,y:T,width:z-a,height:H-T-B,rx:4,fill:'var(--ink)',opacity:.08}));
-    if(z-a>=18) svg.append(svgEl('text',{x:(a+z)/2,y:T+11,'text-anchor':'middle',class:'ax',opacity:.7},'经期')); });
+    svg.append(svgEl('rect',{x:a,y:T,width:z-a,height:H-T-B,rx:4,fill:b.fill||'var(--ink)',opacity:b.op||.08}));
+    if(z-a>=18) svg.append(svgEl('text',{x:(a+z)/2,y:T+11,'text-anchor':'middle',class:'ax',opacity:.8},b.lab||'经期')); });
   for(let i=0;i<=3;i++){ const v=mn+(mx-mn)*i/3, y=Y(v); svg.append(svgEl('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'var(--line)','stroke-dasharray':'3 4'})); svg.append(svgEl('text',{x:L-6,y:y+3,'text-anchor':'end',class:'ax'},(Math.round(v*10)/10)+'')); }
   [x0, span>20?addDays(x0,Math.round(span/2)):null, x1].filter(Boolean).forEach((s,i,arr)=>{ if(i>0&&s===arr[i-1]) return; svg.append(svgEl('text',{x:X(s),y:H-8,'text-anchor':i===0?'start':i===arr.length-1?'end':'middle',class:'ax'},fmtShort(s))); });
   const tip=svgEl('text',{x:W-R,y:10,'text-anchor':'end',class:'tip'},'');
@@ -1500,18 +1502,39 @@ function drawChart(series,unit,colors,names,bands){
     const rg=regress(pts); if(rg&&pts.length>=3){ const ya=rg.a, yb=rg.a+rg.perDay*span; svg.append(svgEl('line',{x1:X(x0),y1:Y(ya),x2:X(x1),y2:Y(yb),stroke:col,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:.5})); }
     svg.append(svgEl('polyline',{points:pts.map(p=>X(p.s).toFixed(1)+','+Y(p.y).toFixed(1)).join(' '),fill:'none',stroke:col,'stroke-width':2.5,'stroke-linejoin':'round','stroke-linecap':'round'}));
     pts.forEach(p=>{ const c=svgEl('circle',{cx:X(p.s),cy:Y(p.y),r:pts.length>30?2.5:4,fill:'var(--surface)',stroke:col,'stroke-width':2,style:'cursor:pointer'});
-      const show=()=>{ tip.textContent=(names[k]?names[k]+' ':'')+fmtShort(p.s)+'：'+p.y+unit+(bands&&periodOn(p.s)?'（经期）':''); }; c.addEventListener('click',show); c.addEventListener('mouseenter',show); svg.append(c); });
+      const show=()=>{ tip.textContent=(names[k]?names[k]+' ':'')+fmtShort(p.s)+'：'+p.y+unit+(()=>{ const hit=(bands||[]).find(b=>p.s>=b.start&&p.s<=b.end); return hit?'（'+(hit.lab||'经期')+'）':''; })(); }; c.addEventListener('click',show); c.addEventListener('mouseenter',show); svg.append(c); });
   });
   if(names.filter(Boolean).length>1) names.forEach((n,k)=>{ svg.append(svgEl('rect',{x:L+4+k*80,y:2,width:10,height:4,rx:2,fill:colors[k]})); svg.append(svgEl('text',{x:L+18+k*80,y:8,class:'lg'},n)); });
   svg.append(tip);
   return h('div',{class:'chart'},svg);
+}
+// per cycle: weigh-in in the week before the period vs the one before that, and the first one in the week after
+function cycleCompare(all,runs,unit){
+  if(!runs.length||all.length<2) return null;
+  const at=(a,b)=>all.filter(p=>p.s>=a&&p.s<=b), r1=v=>Math.round(v*10)/10, sg=v=>(v>0?'+':'')+r1(v);
+  const rows=[];
+  runs.slice().reverse().forEach(r=>{ const e=addDays(r.start,r.len-1);
+    const pre=at(addDays(r.start,-7),addDays(r.start,-1)).pop(), base=at(addDays(r.start,-14),addDays(r.start,-8)).pop(), post=at(addDays(e,1),addDays(e,7))[0];
+    if(!pre&&!post) return;
+    const bits=[];
+    if(pre) bits.push('经前 '+pre.y+unit+(base?'（比再前一周 '+sg(pre.y-base.y)+'）':''));
+    if(post) bits.push('经后 '+post.y+unit+(pre?'（比经前 '+sg(post.y-pre.y)+'）':''));
+    else if(pre&&r===runs[runs.length-1]) bits.push('经后还没称');
+    rows.push(h('li',null,h('b',null,fmtShort(r.start)+' 那次：'),bits.join('，'))); });
+  if(!rows.length) return null;
+  return h('div',{class:'cyccmp'},h('div',{class:'lab',style:'margin:10px 0 4px'},'经前涨了多少、经后回落了多少'),h('ul',null,...rows.slice(0,6)),
+    h('p',{class:'hint',style:'margin:4px 0 0'},'经前涨、经后又回落，多半是水分。比较减脂效果时，看经后那次更准。'));
 }
 function renderBodyChart(){
   const w=$('bodyChart'); w.replaceChildren();
   const cut=bcWeeks?addDays(todayStr(),-bcWeeks*7):'0000';
   const f=a=>a.filter(p=>p.s>=cut);
   let chart, info='';
-  const pb=cycles().runs.map(r=>({start:r.start,end:addDays(r.start,r.len-1)}));
+  const runs=cycles().runs, pb=[];
+  runs.forEach(r=>{ const e=addDays(r.start,r.len-1);
+    pb.push({start:addDays(r.start,-7),end:addDays(r.start,-1),lab:'经前',fill:'var(--c-meals)',op:.16});
+    pb.push({start:r.start,end:e,lab:'经期',fill:'var(--ink)',op:.10});
+    pb.push({start:addDays(e,1),end:addDays(e,7),lab:'经后',fill:'var(--c-body)',op:.10}); });
   if(bcMetric==='comp'){ const fk=f(seriesOf('fatkg')), ln=f(seriesOf('lean'));
     if(fk.length<1){ w.append(h('div',{class:'empty'},'同一天既有体重又有体脂率，才能算出脂肪量和去脂体重。')); $('bcInfo').textContent=''; renderRange(); return; }
     w.append(h('div',{class:'lab',style:'margin:0 0 4px'},'脂肪量 (kg)'),drawChart([fk],' kg',['var(--c-meals)'],[''],pb),h('div',{class:'lab'},'去脂体重 (kg)：肌肉、骨骼、水分等'),drawChart([ln],' kg',['var(--c-body)'],[''],pb));
@@ -1520,10 +1543,11 @@ function renderBodyChart(){
     let key=bcMetric; info='';
     const map={kg:['体重',' kg','var(--c-body)'],fat:['体脂率','%','var(--c-meals)']}[bcMetric]||['体重',' kg','var(--c-body)'];
     const pts=f(seriesOf(key)); w.append(drawChart([pts],map[1],[map[2]],[''],pb));
+    const cmp=cycleCompare(seriesOf(key),runs,map[1].trim()); if(cmp) w.append(cmp);
     if(pts.length>=2){ const d=Math.round((pts[pts.length-1].y-pts[0].y)*10)/10; info=pts.length+' 次记录，共 '+(d>0?'+':'')+d+map[1].trim()+(info?'　'+info:''); }
     else info='至少 2 次记录才能画出趋势';
   }
-  $('bcInfo').textContent=info+(bcMetric!=='comp'?'　虚线＝趋势':'')+(pb.length?'　灰色＝经期':''); renderRange();
+  $('bcInfo').textContent=info+(bcMetric!=='comp'?'　虚线＝趋势':'')+(runs.length?'　橙＝经前一周 灰＝经期 绿＝经后一周':''); renderRange();
 }
 function renderRange(){ const r=$('bcRange'); r.replaceChildren(); [[0,'全部'],[12,'12 周'],[6,'6 周']].forEach(([v,l])=>r.append(h('button',{class:'chip'+(bcWeeks===v?' on':''),onclick:()=>{ bcWeeks=v; renderBodyChart(); }},l))); }
 function renderBodyAnal(){
@@ -2486,7 +2510,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v27';
+const APP_VERSION='v28';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
