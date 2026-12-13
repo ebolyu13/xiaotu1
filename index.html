@@ -192,6 +192,9 @@ table.log td.n{font-family:var(--num)}
 .cal button{position:relative}
 .cal button.fert::after{content:"";position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--c-body)}
 .cal button.ovu::after{content:"★";position:absolute;bottom:-1px;left:0;right:0;font-size:9px;color:var(--c-body);background:none;width:auto;height:auto;margin:0}
+.cal button.bkp{background:color-mix(in srgb,var(--accent) 28%,transparent);border:1.5px solid var(--accent);color:var(--ink)}
+.bk{margin-top:14px;padding-top:12px;border-top:1.5px dashed color-mix(in srgb,var(--accent) 35%,transparent)}
+.bk>b{font-size:16px}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted);margin-top:10px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-2px;margin-right:4px}
 table.cyc{width:100%;border-collapse:collapse;font-size:13px}
@@ -708,19 +711,19 @@ body.haswall .sync{color:var(--ink)}
       <div class="cal-head"><button id="calPrev" aria-label="上个月">‹</button><b id="calTitle"></b><button id="calNext" aria-label="下个月">›</button></div>
       <div class="cal" id="cal"></div>
       <div class="legend"><span><i style="background:var(--c-period)"></i>已记录</span><span><i style="border:1.5px dashed var(--c-period)"></i>预测经期</span><span><i style="background:var(--c-body);width:6px;height:6px"></i>易孕期（估算）</span><span>★ 排卵日（估算）</span></div>
-    </div>
-    <div class="panel" id="pday"></div>
-
-    <h2>📝 补录以前的经期</h2>
-    <div class="panel">
-      <p class="hint">填得越多，预测越准。至少补 3 次，就能看出你自己的规律。</p>
-      <div class="addrow">
-        <input type="date" id="bkStart" aria-label="开始日期">
-        <input type="number" id="bkDays" min="1" max="14" value="5" aria-label="持续天数" style="width:80px">
-        <span class="hint" style="margin:auto 0">天</span>
-        <button class="btn" id="bkAdd">添加</button>
+      <div class="bk">
+        <b>📝 补录以前的经期</b>
+        <p class="hint">选好开始日期，日历会直接翻到那个月，浅粉色就是要补录的日子。填得越多，预测越准。</p>
+        <div class="addrow">
+          <input type="date" id="bkStart" aria-label="开始日期">
+          <input type="number" id="bkDays" min="1" max="14" value="5" aria-label="持续天数" style="width:80px">
+          <span class="hint" style="margin:auto 0">天</span>
+          <button class="btn" id="bkAdd">添加</button>
+        </div>
+        <p class="hint" id="bkMsg" style="margin:6px 0 0"></p>
       </div>
     </div>
+    <div class="panel" id="pday"></div>
 
     <h2>📅 每次的预测和实际</h2>
     <div class="panel" id="pcycles"></div>
@@ -1879,6 +1882,8 @@ $('fatCopy').onclick=async()=>{
 
 /* ---------- period ---------- */
 let calMonth=cur.slice(0,7);
+let bkPrev=null; // {start,n} live preview of a backfill on the calendar
+function bkRange(){ const st=$('bkStart').value; if(!st) return null; return {start:st,n:Math.min(14,Math.max(1,Number($('bkDays').value)||5))}; }
 const PSYM=['痛经','腰酸','疲劳','情绪低落','易怒','头痛','胀气','长痘','乳房胀痛','食欲增加','失眠','腹泻'];
 const PHASES=[{k:'men',n:'经期',c:'var(--c-period)'},{k:'fol',n:'卵泡期',c:'var(--c-state)'},{k:'ovu',n:'排卵期',c:'var(--c-body)'},{k:'lut',n:'黄体期',c:'var(--c-journal)'},{k:'pre',n:'经前',c:'var(--c-meals)'}];
 const cfg=()=>Object.assign({cycle:28,len:5},S.periodCfg||{});
@@ -1942,7 +1947,8 @@ function renderPeriod(){
   const first=new Date(y,m-1,1), nDays=new Date(y,m,0).getDate();
   for(let i=0;i<first.getDay();i++) cal.append(h('button',{class:'out',tabindex:'-1','aria-hidden':'true'}));
   for(let d=1;d<=nDays;d++){ const s=y+'-'+pad(m)+'-'+pad(d), cls=[];
-    if(periodOn(s)) cls.push('per'); else if(c.pred.has(s)) cls.push('pred');
+    const inBk=bkPrev&&s>=bkPrev.start&&s<=addDays(bkPrev.start,bkPrev.n-1);
+    if(periodOn(s)) cls.push('per'); else if(inBk) cls.push('bkp'); else if(c.pred.has(s)) cls.push('pred');
     if(c.ovuSet.has(s)) cls.push('ovu'); else if(c.fert.has(s)&&!periodOn(s)) cls.push('fert');
     if(s===t) cls.push('today'); if(s===cur) cls.push('sel');
     cal.append(h('button',{class:cls.join(' '),'aria-label':s,onclick:()=>{ cur=s; renderAll(); }},d)); }
@@ -2029,7 +2035,14 @@ $('calPrev').onclick=()=>{ const [y,m]=calMonth.split('-').map(Number); const d=
 $('calNext').onclick=()=>{ const [y,m]=calMonth.split('-').map(Number); const d=new Date(y,m,1); calMonth=d.getFullYear()+'-'+pad(d.getMonth()+1); renderPeriod(); };
 $('bkAdd').onclick=()=>{ const s=$('bkStart').value, n=Math.min(14,Math.max(1,Number($('bkDays').value)||5)); if(!s){ toast('先选开始日期'); return; }
   for(let i=0;i<n;i++){ const d=addDays(s,i); S.period[d]=Object.assign(S.period[d]||{},{on:true}); }
-  save(); calMonth=s.slice(0,7); renderPeriod(); toast('已补录 '+fmtShort(s)+' 起 '+n+' 天'); $('bkStart').value=''; };
+  bkPrev=null; save(); calMonth=s.slice(0,7); renderPeriod(); renderSummary(); toast('已补录 '+fmtShort(s)+' 起 '+n+' 天'); $('bkStart').value=''; $('bkMsg').textContent='已添加 '+fmtShort(s)+'–'+fmtShort(addDays(s,n-1))+' ✓ 日历上已经变成实心了'; };
+function bkPreview(){ bkPrev=bkRange(); const m=$('bkMsg');
+  if(!bkPrev){ m.textContent=''; renderPeriod(); return; }
+  calMonth=bkPrev.start.slice(0,7); renderPeriod();
+  const end=addDays(bkPrev.start,bkPrev.n-1); let dup=0; for(let i=0;i<bkPrev.n;i++) if(periodOn(addDays(bkPrev.start,i))) dup++;
+  m.textContent='将补录 '+fmtShort(bkPrev.start)+'–'+fmtShort(end)+'，共 '+bkPrev.n+' 天'+(dup?'（其中 '+dup+' 天已经记过）':'')+'，确认后点「添加」';
+  $('cal').scrollIntoView({behavior:'smooth',block:'center'}); }
+['input','change'].forEach(ev=>{ $('bkStart').addEventListener(ev,bkPreview); $('bkDays').addEventListener(ev,bkPreview); });
 ['cfgCycle','cfgLen'].forEach(id=>$(id).addEventListener('change',()=>{ S.periodCfg={cycle:Math.min(60,Math.max(18,Number($('cfgCycle').value)||28)),len:Math.min(14,Math.max(1,Number($('cfgLen').value)||5))}; save(); renderPeriod(); }));
 $('aiCopy').onclick=async()=>{
   const c=cycles(), lines=['我在用一个自己的记录 App 记经期和每日状态（状态分 0–100，越高越好）。请帮我分析：1) 我的周期规律和预测范围；2) 不同阶段的症状和状态有什么规律；3) 有没有值得跟医生说的地方；4) 训练和工作可以怎么按周期安排。数据如下：',''];
@@ -2441,7 +2454,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v24';
+const APP_VERSION='v25';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
