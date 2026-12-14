@@ -356,6 +356,13 @@ details.mdet summary{font-size:13px;color:var(--accent);margin-top:8px;cursor:po
 .rep-meal .rep-ph{margin:10px 12px 0}
 .rep-meal .rep-cap{margin:8px 12px 0;background:var(--surface)}
 .rep-meal .rep-cap:last-child{margin-bottom:12px}
+.exph{background:var(--bg);border-radius:16px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.6}
+.exph .st{font-weight:700}
+.exph ul{margin:6px 0 0;padding:0;list-style:none}
+.exph li{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);padding:3px 0;border-top:1px dashed var(--line)}
+.exph li b{color:var(--ink);font-weight:600}
+.expbadge{display:inline-block;font-size:12px;border-radius:999px;padding:2px 9px;background:color-mix(in srgb,var(--good) 18%,var(--surface));color:var(--good);font-weight:700;margin-top:4px}
+.expbadge.no{background:var(--bg);color:var(--muted);font-weight:500}
 .rep-sum{border-radius:16px;background:var(--soft);padding:10px 14px;font-size:14px;line-height:1.6;white-space:pre-wrap}
 .rep-ph{display:grid;gap:8px;grid-template-columns:1fr;margin:8px 0}
 .rep-ph.two{grid-template-columns:1fr 1fr}
@@ -698,6 +705,7 @@ body.haswall .sync{color:var(--ink)}
     <h2>📄 导出饮食报告 PDF</h2>
     <div class="panel">
       <p class="hint">选好日期范围，生成一份中英双语的 PDF，可以直接发给教练。</p>
+      <div id="pdfHist"></div>
       <div class="tdrow" style="margin-top:0">
         <label class="tdf"><span>从</span><input type="date" id="pdfFrom"></label>
         <label class="tdf"><span>到</span><input type="date" id="pdfTo"></label>
@@ -893,7 +901,7 @@ body.haswall .sync{color:var(--ink)}
       <label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">导入备份<input type="file" id="bkImport" accept=".json,application/json" style="display:none"></label>
     </div>
     <p class="hint" id="bkMsg" style="margin:8px 0 0"></p>
-    <div class="row" style="justify-content:space-between;margin-top:18px"><span class="hint" style="margin:0" id="verLabel"></span><button class="chip" id="chkUpd">检查更新</button></div>
+    <div class="row" style="justify-content:space-between;margin-top:18px"><span class="hint" style="margin:0" id="verLabel"></span><span class="hint" style="margin:0;display:block" id="sinceLabel"></span><button class="chip" id="chkUpd">检查更新</button></div>
   </div>
 </div>
 
@@ -943,7 +951,7 @@ const nowHM = () => { const d=new Date(); return pad(d.getHours())+':'+pad(d.get
 /* ---------- state & storage ---------- */
 const LS_KEY = 'yu-daily-tracker-v1';
 let S = blank();
-function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null, periodCfg:null, dietTarget:null, supp:null, insights:[]}; }
+function blank(){ return {v:1, days:{}, body:{}, weigh:{}, period:{}, todos:[], tidy:[], weights:null, meals:{}, archive:[], family:{members:[],log:[],target:2}, wall:null, lastBackup:null, periodCfg:null, dietTarget:null, supp:null, insights:[], exportLog:[]}; }
 function merge(o){ const b=blank(); if(o&&typeof o==='object'){ for(const k in b){ if(o[k]!==undefined) b[k]=o[k]; } } return b; }
 let col=null, assets=null, saveTimer=null, idb=null;
 const syncEl=document.getElementById('sync');
@@ -1420,7 +1428,9 @@ function dayText(s,lang){ const day=S.meals[s]||{}, ex=daySummaryText(s);
   (lang==='zh'?ex.zh:ex.en).forEach(x=>L.push(x)); return L.join('\n').trim(); }
 async function copyText(t,msg){ let ok=false; try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ try{ const ta=h('textarea',null,t); document.body.append(ta); ta.select(); ok=document.execCommand('copy'); ta.remove(); }catch(e2){} } toast(ok?msg:'复制失败，请长按文字手动复制'); }
 function renderMealReport(wrap,day){
-  wrap.append(h('div',{class:'rep-head'},h('div',null,h('b',null,'📋 '+repDateZh(cur)),h('div',{class:'hint',style:'margin:0'},repDateEn(cur))),
+  const ex0=exportsCovering(cur).sort((x,y)=>y.at-x.at)[0];
+  wrap.append(h('div',{class:'rep-head'},h('div',null,h('b',null,'📋 '+repDateZh(cur)),h('div',{class:'hint',style:'margin:0'},repDateEn(cur)),
+      ex0?h('span',{class:'expbadge'},'✓ 已导出'+(ex0.type==='pdf'?' PDF':'图片')+'（'+fmtAt(ex0.at)+'）'):h('span',{class:'expbadge no'},'还没导出过')),
     h('button',{class:'chip',onclick:()=>{ mealEditDate=cur; renderMeals(); }},'✏️ 编辑')));
   MEALS.forEach(m=>{ const r=day[m.k]; if(!mealHas(r)) return;
     const ps=(r.photos||[]).map(photoSrc).filter(Boolean), zh=mealLinesZh(r), en=mealLinesEn(r);
@@ -1481,7 +1491,8 @@ function summaryBlock(s,CW,opt){
     c.fillStyle='#2B2A4A'; c.font=opt.fz+'px '+RF; zl.forEach(l=>{ c.fillText(l,x+pad,yy); yy+=opt.lz; }); yy+=opt.gap*0.4; c.fillStyle='#6B6990'; c.font=opt.fe+'px '+RF; el.forEach(l=>{ c.fillText(l,x+pad,yy); yy+=opt.le; }); }};
 }
 let repBlob=null;
-async function makeReportImage(s){
+let repDay=null, repLogged=false;
+async function makeReportImage(s){ repDay=s; repLogged=false;
   toast('正在生成图片…'); try{ await document.fonts.ready; }catch(e){}
   const day=S.meals[s]||{}, W=1080, P=56, CW=W-2*P;
   const opt={pad:30,gap:18,rad:28,head:78,fh:36,fz:33,fe:29,lz:50,le:43,maxPh:900,photos:true};
@@ -1497,11 +1508,42 @@ async function makeReportImage(s){
   cv.toBlob(b=>{ repBlob=b; const url=URL.createObjectURL(b); $('repImg').src=url; $('repOv').classList.add('on'); },'image/jpeg',0.9);
 }
 
+/* ---------- export history ---------- */
+function mealDays(){ return Object.keys(S.meals||{}).filter(s=>MEALS.some(m=>mealHas((S.meals[s]||{})[m.k]))).sort(); }
+function logExport(e){ S.exportLog=S.exportLog||[]; S.exportLog.push(Object.assign({at:Date.now()},e)); save(); renderPdfHist(); }
+function exportsCovering(s){ return (S.exportLog||[]).filter(e=>e.from<=s&&s<=e.to); }
+const fmtAt=ms=>{ const d=new Date(ms); return (d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes()); };
+const rangeLabel=(a,b)=>a===b?fmtShort(a):fmtShort(a)+'–'+fmtShort(b);
+function renderPdfHist(){
+  const w=$('pdfHist'); if(!w) return; w.replaceChildren();
+  const md=mealDays(); if(!md.length){ w.append(h('div',{class:'exph'},'还没有饮食记录，记了以后这里会显示从哪天开始记的。')); return; }
+  const first=md[0], span=diffDays(first,todayStr())+1;
+  const box=h('div',{class:'exph'},h('div',null,h('span',{class:'st'},'🗓️ 从 '+repDateZh(first)+' 开始记饮食'),h('br'),'至今 '+span+' 天，其中 '+md.length+' 天有记录。'));
+  const log=(S.exportLog||[]).slice().sort((x,y)=>y.at-x.at);
+  const pdfs=log.filter(e=>e.type==='pdf');
+  if(!log.length) box.append(h('div',{style:'margin-top:4px'},'📤 还没有导出过。'));
+  else{
+    const lastPdf=pdfs[0];
+    if(lastPdf){ const after=md.filter(s=>s>lastPdf.to);
+      box.append(h('div',{style:'margin-top:4px'},'📤 上次导出 PDF：'+rangeLabel(lastPdf.from,lastPdf.to)+'（'+fmtAt(lastPdf.at)+'）'+(after.length?'。之后又记了 '+after.length+' 天还没导出。':'。之后的记录都导出过了 ✓')));
+      if(after.length) box.append(h('button',{class:'chip on',style:'margin-top:6px',onclick:()=>{ $('pdfFrom').value=addDays(lastPdf.to,1); $('pdfTo').value=todayStr(); toast('已选好：上次之后的记录'); }},'📄 选上次之后的 '+after.length+' 天'));
+    }
+    const notCovered=md.filter(s=>!exportsCovering(s).length);
+    if(notCovered.length&&notCovered.length<md.length) box.append(h('div',{style:'margin-top:4px;color:var(--muted);font-size:13px'},'还有 '+notCovered.length+' 天从来没导出过（最早 '+fmtShort(notCovered[0])+'）。'));
+    const ul=h('ul'); log.slice(0,5).forEach(e=>ul.append(h('li',null,h('span',null,h('b',null,(e.type==='pdf'?'📄 PDF ':'🖼️ 图片 ')+rangeLabel(e.from,e.to)),(e.pages?'　'+e.pages+' 页':'')),h('span',null,(e.how==='share'?'分享 · ':'保存 · ')+fmtAt(e.at)))));
+    box.append(ul);
+  }
+  w.append(box);
+}
+function renderSince(){ const el=$('sinceLabel'); if(!el) return;
+  const all=[...Object.keys(S.days||{}),...Object.keys(S.meals||{}),...Object.keys(S.body||{}),...Object.keys(S.weigh||{})].filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s)).sort();
+  el.textContent=all.length?'从 '+repDateZh(all[0])+' 开始用，已经 '+(diffDays(all[0],todayStr())+1)+' 天 🐰':''; }
+
 /* ---------- PDF export ---------- */
 function setPdfRange(n){ $('pdfTo').value=todayStr(); $('pdfFrom').value=addDays(todayStr(),-(n-1)); }
 document.querySelectorAll('[data-pr]').forEach(b=>b.addEventListener('click',()=>setPdfRange(Number(b.dataset.pr))));
 setPdfRange(7);
-let pdfBlob=null, pdfName='';
+let pdfBlob=null, pdfName='', pdfInfo=null;
 function buildPdf(pages){ // pages: [{bytes:Uint8Array,w,h}] → PDF Blob (JPEG pages, A4)
   const enc=new TextEncoder(), parts=[], offs=[]; let len=0;
   const push=x=>{ const b=typeof x==='string'?enc.encode(x):x; parts.push(b); len+=b.length; };
@@ -1551,12 +1593,13 @@ $('pdfMake').onclick=async()=>{
   footer(); pages.push(cv);
   $('pdfMsg').textContent='正在打包 '+pages.length+' 页…';
   const jp=[]; for(const p of pages){ const bl=await new Promise(r=>p.toBlob(r,'image/jpeg',0.86)); jp.push({bytes:new Uint8Array(await bl.arrayBuffer()),w:W,h:H}); }
-  pdfBlob=buildPdf(jp); pdfName='food-log-'+a+(a!==b?'_'+b:'')+'.pdf';
+  pdfBlob=buildPdf(jp); pdfName='food-log-'+a+(a!==b?'_'+b:'')+'.pdf'; pdfInfo={from:days[0],to:days[days.length-1],pages:pages.length,logged:false};
   $('pdfMake').disabled=false; $('pdfActs').style.display='flex';
   $('pdfMsg').textContent='好啦：'+days.length+' 天，'+pages.length+' 页，'+(pdfBlob.size/1024/1024).toFixed(1)+' MB。';
 };
 async function pdfDeliver(share){
   if(!pdfBlob) return;
+  if(pdfInfo&&!pdfInfo.logged){ pdfInfo.logged=true; logExport({type:'pdf',from:pdfInfo.from,to:pdfInfo.to,pages:pdfInfo.pages,how:share?'share':'save'}); }
   if(window.XiaotuAndroid){ const b64=await blobB64(pdfBlob);
     if(share&&typeof window.XiaotuAndroid.shareFile==='function'){ window.XiaotuAndroid.shareFile(pdfName,'application/pdf',b64); return; }
     if(window.XiaotuAndroid.saveFile){ window.XiaotuAndroid.saveFile(pdfName,'application/pdf',b64); toast('选一个位置保存 PDF'); return; } }
@@ -1569,11 +1612,12 @@ $('pdfSave').onclick=()=>pdfDeliver(false);
 const blobB64=b=>new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(String(fr.result).split(',')[1]); fr.readAsDataURL(b); });
 $('repClose').onclick=()=>$('repOv').classList.remove('on');
 
-async function repSaveToPhone(){ if(!repBlob) return;
+function logRep(how){ if(repDay&&!repLogged){ repLogged=true; logExport({type:'img',from:repDay,to:repDay,how}); } }
+async function repSaveToPhone(){ if(!repBlob) return; logRep('save');
   if(window.XiaotuAndroid&&window.XiaotuAndroid.saveFile){ window.XiaotuAndroid.saveFile('food-'+cur+'.jpg','image/jpeg',await blobB64(repBlob)); toast('选一个位置保存，比如「图片」或「下载」'); return; }
   try{ const a=h('a',{href:URL.createObjectURL(repBlob),download:'food-'+cur+'.jpg'}); document.body.append(a); a.click(); a.remove(); toast('已保存到「下载」'); }catch(e){ toast('请长按图片保存'); } }
 $('repSave').onclick=repSaveToPhone;
-$('repShare').onclick=async()=>{ if(!repBlob) return;
+$('repShare').onclick=async()=>{ if(!repBlob) return; logRep('share');
   if(window.XiaotuAndroid){
     if(typeof window.XiaotuAndroid.shareFile==='function'){ window.XiaotuAndroid.shareFile('food-'+cur+'.jpg','image/jpeg',await blobB64(repBlob)); return; }
     toast('更新小兔 App 到 1.3 版就能直接分享，先帮你保存到手机'); repSaveToPhone(); return; }
@@ -2647,9 +2691,9 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 }));
 
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
-  renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
+  renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderPdfHist(); renderSince(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v30';
+const APP_VERSION='v31';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
