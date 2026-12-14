@@ -349,8 +349,14 @@ details.mdet summary{font-size:13px;color:var(--accent);margin-top:8px;cursor:po
 .entry p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .rep-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .rep-head b{font-family:var(--cute);font-size:18px;font-weight:400}
-.rep-meal{border-top:1px solid var(--line);padding:14px 0}
-.rep-meal:first-of-type{border-top:0;padding-top:4px}
+.rep-meal{border:0;margin:0 0 12px;padding:0;border-radius:18px;background:var(--bg);overflow:hidden}
+.rep-mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));font-weight:700}
+.rep-mh .en{font-family:var(--num);font-weight:600;font-size:13px;color:var(--muted);margin-left:6px}
+.rep-mh .tm{font-family:var(--num);font-size:14px;color:var(--accent)}
+.rep-meal .rep-ph{margin:10px 12px 0}
+.rep-meal .rep-cap{margin:8px 12px 0;background:var(--surface)}
+.rep-meal .rep-cap:last-child{margin-bottom:12px}
+.rep-sum{border-radius:16px;background:var(--soft);padding:10px 14px;font-size:14px;line-height:1.6;white-space:pre-wrap}
 .rep-ph{display:grid;gap:8px;grid-template-columns:1fr;margin:8px 0}
 .rep-ph.two{grid-template-columns:1fr 1fr}
 .rep-ph img{width:100%;max-height:420px;object-fit:cover;border-radius:16px;display:block;cursor:zoom-in}
@@ -689,6 +695,22 @@ body.haswall .sync{color:var(--ink)}
     <div class="panel" id="meals"></div>
     <div id="repOv"><p id="repTip">点「分享」可以直接发微信给教练，或者先「保存到手机」</p><div class="sc"><img id="repImg" alt="饮食报告图片"></div><div class="row" style="gap:8px;justify-content:center"><button class="btn" id="repShare">分享</button><button class="btn" id="repSave" style="background:#22A897">保存到手机</button><button class="btn ghost" id="repClose" style="background:#fff">关闭</button></div></div>
     <p class="hint" id="mealHint"></p>
+    <h2>📄 导出饮食报告 PDF</h2>
+    <div class="panel">
+      <p class="hint">选好日期范围，生成一份中英双语的 PDF，可以直接发给教练。</p>
+      <div class="tdrow" style="margin-top:0">
+        <label class="tdf"><span>从</span><input type="date" id="pdfFrom"></label>
+        <label class="tdf"><span>到</span><input type="date" id="pdfTo"></label>
+      </div>
+      <div class="chips" style="margin-top:8px"><button class="chip" data-pr="1">今天</button><button class="chip" data-pr="3">最近 3 天</button><button class="chip" data-pr="7">最近 7 天</button><button class="chip" data-pr="14">最近 14 天</button></div>
+      <div class="row" style="justify-content:space-between;margin-top:10px">
+        <label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="pdfPhotos" class="chk" checked>带照片</label>
+        <button class="btn" id="pdfMake">📄 生成 PDF</button>
+      </div>
+      <p class="hint" id="pdfMsg" style="margin:8px 0 0"></p>
+      <div class="row" id="pdfActs" style="display:none;gap:8px;margin-top:8px"><button class="btn" id="pdfShare">分享</button><button class="btn" id="pdfSave" style="background:#22A897">保存到手机</button></div>
+    </div>
+
     <h2>📈 减脂分析</h2>
     <div class="segtabs" id="fatRange" style="margin-top:0"><button data-r="7" class="on">最近 7 天</button><button data-r="14">14 天</button><button data-r="28">28 天</button></div>
     <div class="panel" id="fatAnal"></div>
@@ -1351,44 +1373,67 @@ function renderMeals(){
 
 /* ---------- meal report (past days) ---------- */
 const MEAL_EN={b:'Breakfast',l:'Lunch',d:'Dinner',s:'Snack'};
-const MD_EN={p:{n:'Protein',o:{'0':'none','1':'a little','2':'enough (~1 palm)'}},v:{n:'Veg',o:{'0':'none','1':'some','2':'half the plate+'}},
-  c:{n:'Carbs',o:{none:'none',whole:'whole grain / potato',refined:'white rice / noodles / bread'}},f:{n:'Fullness',o:{hungry:'still hungry',ok:'just right',stuffed:'too full'}}};
-const TAG_EN={'油炸/重油':'fried / oily','甜食/甜饮':'sweets / sugary drink','外卖/餐厅':'takeout / restaurant','自己做':'home-cooked','奶茶/咖啡加糖':'milk tea / sweetened coffee','零食':'snacks'};
 const MON_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], WD_EN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const repDateZh=s=>{ const d=parse(s); return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+WD[d.getDay()]; };
 const repDateEn=s=>{ const d=parse(s); return WD_EN[d.getDay()]+', '+d.getDate()+' '+MON_EN[d.getMonth()]+' '+d.getFullYear(); };
-function capZh(m,r){ const L=[m.e+' '+m.name+(r.time?' · '+r.time:'')];
-  if(r.note) L.push('吃了：'+r.note);
-  const det=[]; for(const k in MD){ if(r[k]!=null&&r[k]!==''){ const o=MD[k].o.find(([v])=>v===String(r[k])); if(o) det.push(MD[k].n+'：'+o[1]); } } if(det.length) L.push(det.join(' · '));
-  if((r.tags||[]).length) L.push('标签：'+r.tags.join('、'));
-  const est=[]; if(r.kcal) est.push('约 '+r.kcal+' 千卡'); if(r.pg) est.push(r.pg+' 克蛋白质'); if(est.length) L.push('估计：'+est.join(' · '));
-  return L.join('\n'); }
-function capEn(m,r){ const L=[m.e+' '+MEAL_EN[m.k]+(r.time?' · '+r.time:'')];
-  const fd=r.noteEn||r.note; if(fd) L.push('Food: '+fd);
-  const det=[]; for(const k in MD_EN){ if(r[k]!=null&&r[k]!==''){ const v=MD_EN[k].o[String(r[k])]; if(v) det.push(MD_EN[k].n+': '+v); } } if(det.length) L.push(det.join(' · '));
-  if((r.tags||[]).length) L.push('Tags: '+r.tags.map(t=>TAG_EN[t]||t).join(', '));
-  const est=[]; if(r.kcal) est.push('~'+r.kcal+' kcal'); if(r.pg) est.push(r.pg+' g protein'); if(est.length) L.push('Estimate: '+est.join(' · '));
-  return L.join('\n'); }
-function dayExtras(s){ const zh=[],en=[]; const w=(S.days[s]||{}).water; if(w){ zh.push('💧 喝水 '+w+' 杯'); en.push('💧 Water: '+w+' cups'); }
-  if(drankOn(s)){ const dr=S.days[s].drink; const DK={beer:'beer',wine:'wine',spirit:'spirits',cocktail:'cocktail'}; zh.push('🍷 喝了酒：'+drinkLabel(dr)+(dr.time?'，'+dr.time:'')); en.push('🍷 Alcohol: '+(dr.cups||'')+' drink(s)'+(dr.kind&&DK[dr.kind]?' ('+DK[dr.kind]+')':'')+(dr.time?', '+dr.time:'')); }
+// natural-language phrases, only for what was actually ticked
+const PH_ZH={p:{'0':'这餐没什么蛋白质','1':'蛋白质有一点','2':'蛋白质吃够了（大约一掌心）'},v:{'0':'没有蔬菜','1':'有蔬菜','2':'蔬菜有半盘以上'},
+  c:{none:'没吃主食',whole:'主食是粗粮或薯类',refined:'主食是白米饭、面条或面包'},f:{hungry:'吃完还有点饿',ok:'吃得刚刚好',stuffed:'吃得有点撑'}};
+const PH_EN={p:{'0':'not much protein','1':'a little protein','2':'enough protein (about a palm-sized portion)'},v:{'0':'no vegetables','1':'some vegetables','2':'vegetables made up half the plate or more'},
+  c:{none:'no carbs',whole:'whole-grain or potato carbs',refined:'white rice, noodles or bread'},f:{hungry:'still a bit hungry afterwards',ok:'felt just right afterwards',stuffed:'felt too full afterwards'}};
+const TAG_ZH={'油炸/重油':'比较油（油炸或重油）','甜食/甜饮':'有甜食或含糖饮料','外卖/餐厅':'在外面吃的','自己做':'自己做的','奶茶/咖啡加糖':'喝了加糖的奶茶或咖啡','零食':'吃了零食'};
+const TAG_EN={'油炸/重油':'fried or quite oily','甜食/甜饮':'had sweets or a sugary drink','外卖/餐厅':'takeout / eaten out','自己做':'home-cooked','奶茶/咖啡加糖':'sweetened milk tea or coffee','零食':'snacks'};
+const capFirst=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const endDot=(s,zh)=>{ s=s.trim(); if(!s) return s; return /[。！？.!?]$/.test(s)?s:s+(zh?'。':'.'); };
+function mealHas(r){ return r&&((r.photos||[]).length||r.note||r.noteEn||r.time||r.p!=null||r.v!=null||r.c||r.f||(r.tags||[]).length||r.kcal||r.pg); }
+function mealLinesZh(r){ const L=[];
+  if(r.note) L.push(endDot(r.note,true));
+  const bits=[]; ['p','v','c','f'].forEach(k=>{ if(r[k]!=null&&r[k]!==''){ const v=PH_ZH[k][String(r[k])]; if(v) bits.push(v); } });
+  (r.tags||[]).forEach(t=>bits.push(TAG_ZH[t]||t)); if(bits.length) L.push(bits.join('，')+'。');
+  if(r.kcal&&r.pg) L.push('大约 '+r.kcal+' 千卡，蛋白质约 '+r.pg+' 克。'); else if(r.kcal) L.push('大约 '+r.kcal+' 千卡。'); else if(r.pg) L.push('蛋白质约 '+r.pg+' 克。');
+  return L; }
+function mealLinesEn(r){ const L=[];
+  const fd=r.noteEn||r.note||''; if(fd) L.push(endDot(capFirst(fd),!r.noteEn));
+  const bits=[]; ['p','v','c','f'].forEach(k=>{ if(r[k]!=null&&r[k]!==''){ const v=PH_EN[k][String(r[k])]; if(v) bits.push(v); } });
+  if(bits.length) L.push(capFirst(bits.join(', '))+'.');
+  const tg=(r.tags||[]).map(t=>TAG_EN[t]||t); if(tg.length) L.push(capFirst(tg.join('; '))+'.');
+  if(r.kcal&&r.pg) L.push('About '+r.kcal+' kcal and '+r.pg+' g protein.'); else if(r.kcal) L.push('About '+r.kcal+' kcal.'); else if(r.pg) L.push('About '+r.pg+' g protein.');
+  return L; }
+function mealHeadZh(m,r){ return m.e+' '+m.name+(r.time?'  '+r.time:''); }
+function mealHeadEn(m,r){ return MEAL_EN[m.k]+(r.time?'  '+r.time:''); }
+// keep old names working for other code
+function capZh(m,r){ return [mealHeadZh(m,r),...mealLinesZh(r)].join('\n'); }
+function capEn(m,r){ return [mealHeadEn(m,r),...mealLinesEn(r)].join('\n'); }
+function daySummaryText(s){
+  const day=S.meals[s]||{}, zh=[], en=[]; let k=0,kn=0,pg=0,pn=0;
+  MEALS.forEach(m=>{ const r=day[m.k]; if(!mealHas(r)) return; if(r.kcal){ k+=r.kcal; kn++; } if(r.pg){ pg+=r.pg; pn++; } });
+  if(kn){ zh.push('🔥 标了热量的 '+kn+' 餐合计约 '+k+' 千卡'); en.push('🔥 Calories (from the '+kn+' meal'+(kn>1?'s':'')+' I logged): about '+k+' kcal'); }
+  if(pn){ zh.push('🍗 标了蛋白质的 '+pn+' 餐合计约 '+pg+' 克'); en.push('🍗 Protein (from the '+pn+' meal'+(pn>1?'s':'')+' I logged): about '+pg+' g'); }
+  const w=(S.days[s]||{}).water; if(w){ zh.push('💧 喝水 '+w+' 杯'); en.push('💧 Water: '+w+' cup'+(w>1?'s':'')); }
+  if(drankOn(s)){ const dr=S.days[s].drink; const DK={beer:'beer',wine:'wine',spirit:'spirits',cocktail:'cocktails'};
+    zh.push('🍷 喝了酒：'+drinkLabel(dr).replace(/^\S+\s/,'')+(dr.time?'，大概 '+dr.time:'')); en.push('🍷 Alcohol: '+(dr.cups||1)+' drink'+((dr.cups||1)>1?'s':'')+(dr.kind&&DK[dr.kind]?' of '+DK[dr.kind]:'')+(dr.time?', around '+dr.time:'')); }
   return {zh,en}; }
-function dayText(s,lang){ const day=S.meals[s]||{}, ex=dayExtras(s);
+function dayExtras(s){ return daySummaryText(s); }
+function dayText(s,lang){ const day=S.meals[s]||{}, ex=daySummaryText(s);
   const L=[lang==='zh'?repDateZh(s)+' 饮食记录':'Food log — '+repDateEn(s),''];
-  MEALS.forEach(m=>{ const r=day[m.k]; if(r){ L.push(lang==='zh'?capZh(m,r):capEn(m,r)); L.push(''); } });
+  MEALS.forEach(m=>{ const r=day[m.k]; if(!mealHas(r)) return; L.push('—— '+(lang==='zh'?mealHeadZh(m,r):mealHeadEn(m,r)).trim()+' ——'); (lang==='zh'?mealLinesZh(r):mealLinesEn(r)).forEach(x=>L.push(x)); L.push(''); });
   (lang==='zh'?ex.zh:ex.en).forEach(x=>L.push(x)); return L.join('\n').trim(); }
 async function copyText(t,msg){ let ok=false; try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ try{ const ta=h('textarea',null,t); document.body.append(ta); ta.select(); ok=document.execCommand('copy'); ta.remove(); }catch(e2){} } toast(ok?msg:'复制失败，请长按文字手动复制'); }
 function renderMealReport(wrap,day){
   wrap.append(h('div',{class:'rep-head'},h('div',null,h('b',null,'📋 '+repDateZh(cur)),h('div',{class:'hint',style:'margin:0'},repDateEn(cur))),
     h('button',{class:'chip',onclick:()=>{ mealEditDate=cur; renderMeals(); }},'✏️ 编辑')));
-  MEALS.forEach(m=>{ const r=day[m.k]; if(!r) return;
-    const ps=(r.photos||[]).map(photoSrc).filter(Boolean);
-    const box=h('div',{class:'rep-meal'});
+  MEALS.forEach(m=>{ const r=day[m.k]; if(!mealHas(r)) return;
+    const ps=(r.photos||[]).map(photoSrc).filter(Boolean), zh=mealLinesZh(r), en=mealLinesEn(r);
+    const box=h('div',{class:'rep-meal'},h('div',{class:'rep-mh'},h('span',null,m.e+' '+m.name,h('span',{class:'en'},MEAL_EN[m.k])),r.time?h('span',{class:'tm'},r.time):null));
     if(ps.length) box.append(h('div',{class:'rep-ph'+(ps.length>1?' two':'')},ps.map(src=>h('img',{src,alt:m.name+'照片',loading:'lazy',onclick:()=>openLB(src)}))));
-    box.append(h('div',{class:'rep-cap'},capZh(m,r)),h('div',{class:'rep-cap en'},capEn(m,r)));
+    if(zh.length) box.append(h('div',{class:'rep-cap'},zh.join('\n')));
+    if(en.length) box.append(h('div',{class:'rep-cap en'},en.join('\n')));
+    if(!zh.length&&!en.length&&!ps.length) box.append(h('div',{class:'rep-cap'},'（只记了时间）'));
     wrap.append(box); });
-  const ex=dayExtras(cur); if(ex.zh.length) wrap.append(h('div',{class:'rep-cap',style:'margin-top:0'},ex.zh.join('\n')+'\n'+ex.en.join('\n')));
+  const ex=daySummaryText(cur); if(ex.zh.length) wrap.append(h('div',{class:'rep-sum'},ex.zh.join('\n')+'\n'+ex.en.join('\n')));
   wrap.append(h('div',{class:'rep-acts'},
     h('button',{class:'btn',onclick:()=>makeReportImage(cur)},'🖼️ 生成图片'),
+    h('button',{class:'chip',onclick:()=>{ $('pdfFrom').value=cur; $('pdfTo').value=cur; $('pdfMake').scrollIntoView({block:'center'}); }},'📄 导出 PDF'),
     h('button',{class:'chip',onclick:()=>copyText(dayText(cur,'zh'),'中文已复制 ✓')},'复制中文'),
     h('button',{class:'chip',onclick:()=>copyText(dayText(cur,'en'),'English copied ✓')},'Copy English')));
 }
@@ -1397,40 +1442,133 @@ function wrapLines(ctx,text,maxW){ const out=[]; text.split('\n').forEach(par=>{
   const tokens=par.match(/[A-Za-z0-9.,:;!?'"()~+\-\/%]+\s*|\s+|./gu)||[''];
   tokens.forEach(t=>{ const test=line+t; if(ctx.measureText(test).width>maxW&&line){ out.push(line.trimEnd()); line=t.trimStart(); } else line=test; });
   out.push(line); }); return out; }
+const RF='"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+const MEAL_COL={b:'#FFB347',l:'#3CCFA6',d:'#8E7CFF',s:'#FF8FB1'};
+function rrect(c,x,y,w,hh,rad){ c.beginPath(); c.moveTo(x+rad,y); c.arcTo(x+w,y,x+w,y+hh,rad); c.arcTo(x+w,y+hh,x,y+hh,rad); c.arcTo(x,y+hh,x,y,rad); c.arcTo(x,y,x+w,y,rad); c.closePath(); }
+// one meal = one card. scale: 1 = image report (1080 wide), pdf uses its own sizes
+async function mealBlock(m,r,CW,opt){
+  const meas=document.createElement('canvas').getContext('2d'), pad=opt.pad;
+  const ims=opt.photos?(await Promise.all((r.photos||[]).map(photoSrc).filter(Boolean).map(loadImg))).filter(Boolean):[];
+  meas.font='500 '+opt.fz+'px '+RF; const zh=[]; mealLinesZh(r).forEach(l=>zh.push(...wrapLines(meas,l,CW-2*pad)));
+  meas.font=opt.fe+'px '+RF; const en=[]; mealLinesEn(r).forEach(l=>en.push(...wrapLines(meas,l,CW-2*pad)));
+  const iw=CW-2*pad, two=ims.length>1, cellW=two?(iw-opt.gap)/2:iw;
+  const ihs=ims.map(im=>Math.min(two?opt.maxPh*0.6:opt.maxPh,Math.round(cellW*im.height/im.width)));
+  let phH=0; if(ims.length){ if(two){ for(let i=0;i<ims.length;i+=2) phH+=Math.max(ihs[i],ihs[i+1]||0)+opt.gap; } else phH=ihs[0]+opt.gap; }
+  const headH=opt.head, textH=(zh.length?zh.length*opt.lz:0)+(en.length?opt.gap*0.6+en.length*opt.le:0);
+  const H=headH+pad*0.7+phH+textH+pad;
+  const draw=(c,x,y)=>{
+    c.save(); c.shadowColor='rgba(40,40,90,.10)'; c.shadowBlur=opt.pad; c.shadowOffsetY=opt.pad/4; c.fillStyle='#FFFFFF'; rrect(c,x,y,CW,H,opt.rad); c.fill(); c.restore();
+    c.save(); rrect(c,x,y,CW,H,opt.rad); c.clip(); c.fillStyle=MEAL_COL[m.k]; c.globalAlpha=.22; c.fillRect(x,y,CW,headH); c.globalAlpha=1; c.fillRect(x,y,opt.pad/3,headH); c.restore();
+    c.textBaseline='middle'; c.fillStyle='#2B2A4A'; c.font='700 '+opt.fh+'px '+RF; const t1=m.e+' '+m.name; c.fillText(t1,x+pad,y+headH/2);
+    const w1=c.measureText(t1).width; c.fillStyle='#6B6990'; c.font='600 '+Math.round(opt.fh*0.75)+'px '+RF; c.fillText(MEAL_EN[m.k],x+pad+w1+opt.gap*0.6,y+headH/2);
+    if(r.time){ c.textAlign='right'; c.fillStyle='#2B2A4A'; c.font='700 '+opt.fh+'px '+RF; c.fillText(r.time,x+CW-pad,y+headH/2); c.textAlign='left'; }
+    c.textBaseline='top'; let yy=y+headH+pad*0.7;
+    if(ims.length){ for(let i=0;i<ims.length;i+=(two?2:1)){ const rowH=two?Math.max(ihs[i],ihs[i+1]||0):ihs[i];
+        [i,two?i+1:-1].forEach((j,col)=>{ if(j<0||!ims[j]) return; const im=ims[j], cx=x+pad+col*(cellW+opt.gap);
+          c.save(); rrect(c,cx,yy,cellW,rowH,opt.rad*0.6); c.clip(); const sc=Math.max(cellW/im.width,rowH/im.height), dw=im.width*sc, dh=im.height*sc; c.drawImage(im,cx+(cellW-dw)/2,yy+(rowH-dh)/2,dw,dh); c.restore(); });
+        yy+=rowH+opt.gap; } }
+    c.fillStyle='#2B2A4A'; c.font='500 '+opt.fz+'px '+RF; zh.forEach(l=>{ c.fillText(l,x+pad,yy); yy+=opt.lz; });
+    if(en.length){ yy+=opt.gap*0.6; c.fillStyle='#6B6990'; c.font=opt.fe+'px '+RF; en.forEach(l=>{ c.fillText(l,x+pad,yy); yy+=opt.le; }); }
+  };
+  return {H,draw};
+}
+function summaryBlock(s,CW,opt){
+  const ex=daySummaryText(s); if(!ex.zh.length) return null;
+  const meas=document.createElement('canvas').getContext('2d'), pad=opt.pad; meas.font=opt.fz+'px '+RF;
+  const zl=[]; ex.zh.forEach(l=>zl.push(...wrapLines(meas,l,CW-2*pad))); meas.font=opt.fe+'px '+RF; const el=[]; ex.en.forEach(l=>el.push(...wrapLines(meas,l,CW-2*pad)));
+  const H=pad*2+zl.length*opt.lz+opt.gap*0.4+el.length*opt.le;
+  return {H,draw:(c,x,y)=>{ c.fillStyle='#ECEBFF'; rrect(c,x,y,CW,H,opt.rad); c.fill(); c.textBaseline='top'; let yy=y+pad;
+    c.fillStyle='#2B2A4A'; c.font=opt.fz+'px '+RF; zl.forEach(l=>{ c.fillText(l,x+pad,yy); yy+=opt.lz; }); yy+=opt.gap*0.4; c.fillStyle='#6B6990'; c.font=opt.fe+'px '+RF; el.forEach(l=>{ c.fillText(l,x+pad,yy); yy+=opt.le; }); }};
+}
 let repBlob=null;
 async function makeReportImage(s){
-  toast('正在生成图片…');
-  const day=S.meals[s]||{}, W=1080, P=56, CW=W-2*P, F='"Noto Sans SC","PingFang SC",system-ui,sans-serif';
-  const meas=document.createElement('canvas').getContext('2d');
-  const blocks=[];
-  for(const m of MEALS){ const r=day[m.k]; if(!r) continue;
-    const ims=(await Promise.all((r.photos||[]).map(photoSrc).filter(Boolean).map(loadImg))).filter(Boolean);
-    meas.font='500 34px '+F; const zh=wrapLines(meas,capZh(m,r),CW-48);
-    meas.font='30px '+F; const en=wrapLines(meas,capEn(m,r),CW-48);
-    blocks.push({ims,zh,en}); }
-  const ex=dayExtras(s);
-  const phH=im=>Math.min(1100,Math.round(CW*im.height/im.width));
-  let H=P+150;
-  blocks.forEach(b=>{ b.ims.forEach(im=>H+=phH(im)+20); H+=24+b.zh.length*50+16+b.en.length*44+24+40; });
-  if(ex.zh.length) H+=ex.zh.length*48+ex.en.length*44+40;
-  H+=P;
+  toast('正在生成图片…'); try{ await document.fonts.ready; }catch(e){}
+  const day=S.meals[s]||{}, W=1080, P=56, CW=W-2*P;
+  const opt={pad:30,gap:18,rad:28,head:78,fh:36,fz:33,fe:29,lz:50,le:43,maxPh:900,photos:true};
+  const blocks=[]; for(const m of MEALS){ const r=day[m.k]; if(mealHas(r)) blocks.push(await mealBlock(m,r,CW,opt)); }
+  const sb=summaryBlock(s,CW,opt);
+  let H=P+150+blocks.reduce((a,b)=>a+b.H+32,0)+(sb?sb.H+32:0)+P;
   const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
   c.fillStyle='#F6F4FF'; c.fillRect(0,0,W,H);
-  let y=P; c.fillStyle='#2B2A4A'; c.font='700 50px '+F; c.textBaseline='top'; c.fillText(repDateZh(s)+' 饮食记录',P,y); y+=66;
-  c.fillStyle='#7A7896'; c.font='32px '+F; c.fillText('Food log — '+repDateEn(s),P,y); y+=84;
-  const rr=(x,yy,w,hh,rad)=>{ c.beginPath(); c.moveTo(x+rad,yy); c.arcTo(x+w,yy,x+w,yy+hh,rad); c.arcTo(x+w,yy+hh,x,yy+hh,rad); c.arcTo(x,yy+hh,x,yy,rad); c.arcTo(x,yy,x+w,yy,rad); c.closePath(); };
-  blocks.forEach(b=>{
-    b.ims.forEach(im=>{ const hh=phH(im); c.save(); rr(P,y,CW,hh,28); c.clip();
-      const sc=Math.max(CW/im.width,hh/im.height), dw=im.width*sc, dh=im.height*sc; c.drawImage(im,P+(CW-dw)/2,y+(hh-dh)/2,dw,dh); c.restore(); y+=hh+20; });
-    const boxH=24+b.zh.length*50+16+b.en.length*44+24; c.fillStyle='#FFFFFF'; rr(P,y,CW,boxH,24); c.fill();
-    let ty=y+24; c.fillStyle='#2B2A4A'; c.font='500 34px '+F; b.zh.forEach(l=>{ c.fillText(l,P+24,ty); ty+=50; });
-    ty+=16; c.fillStyle='#6B6990'; c.font='30px '+F; b.en.forEach(l=>{ c.fillText(l,P+24,ty); ty+=44; });
-    y+=boxH+40; });
-  if(ex.zh.length){ c.fillStyle='#2B2A4A'; c.font='34px '+F; ex.zh.forEach(l=>{ c.fillText(l,P,y); y+=48; }); c.fillStyle='#6B6990'; c.font='30px '+F; ex.en.forEach(l=>{ c.fillText(l,P,y); y+=44; }); }
+  let y=P; c.textBaseline='top'; c.fillStyle='#2B2A4A'; c.font='700 50px '+RF; c.fillText(repDateZh(s)+' 饮食记录',P,y); y+=66;
+  c.fillStyle='#7A7896'; c.font='32px '+RF; c.fillText('Food log — '+repDateEn(s),P,y); y+=84;
+  blocks.forEach(b=>{ b.draw(c,P,y); y+=b.H+32; });
+  if(sb) sb.draw(c,P,y);
   cv.toBlob(b=>{ repBlob=b; const url=URL.createObjectURL(b); $('repImg').src=url; $('repOv').classList.add('on'); },'image/jpeg',0.9);
 }
-$('repClose').onclick=()=>$('repOv').classList.remove('on');
+
+/* ---------- PDF export ---------- */
+function setPdfRange(n){ $('pdfTo').value=todayStr(); $('pdfFrom').value=addDays(todayStr(),-(n-1)); }
+document.querySelectorAll('[data-pr]').forEach(b=>b.addEventListener('click',()=>setPdfRange(Number(b.dataset.pr))));
+setPdfRange(7);
+let pdfBlob=null, pdfName='';
+function buildPdf(pages){ // pages: [{bytes:Uint8Array,w,h}] → PDF Blob (JPEG pages, A4)
+  const enc=new TextEncoder(), parts=[], offs=[]; let len=0;
+  const push=x=>{ const b=typeof x==='string'?enc.encode(x):x; parts.push(b); len+=b.length; };
+  const obj=(n,body)=>{ offs[n]=len; push(n+' 0 obj\n'); body(); push('\nendobj\n'); };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'.replace(/[\u00E2\u00E3\u00CF\u00D3]/g,'~'));
+  const N=pages.length, PW=595.28, PH=841.89; const pageIds=pages.map((_,i)=>3+i*3);
+  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>push('<< /Type /Pages /Kids ['+pageIds.map(i=>i+' 0 R').join(' ')+'] /Count '+N+' >>'));
+  pages.forEach((p,i)=>{ const pid=3+i*3, cid=pid+1, iid=pid+2;
+    obj(pid,()=>push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im'+i+' '+iid+' 0 R >> >> /Contents '+cid+' 0 R >>'));
+    const cs='q '+PW+' 0 0 '+PH+' 0 0 cm /Im'+i+' Do Q';
+    obj(cid,()=>{ push('<< /Length '+cs.length+' >>\nstream\n'); push(cs); push('\nendstream'); });
+    obj(iid,()=>{ push('<< /Type /XObject /Subtype /Image /Width '+p.w+' /Height '+p.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+p.bytes.length+' >>\nstream\n'); push(p.bytes); push('\nendstream'); });
+  });
+  const total=3+N*3, xref=len;
+  let x='xref\n0 '+total+'\n0000000000 65535 f \n'; for(let i=1;i<total;i++) x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(x); push('trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+$('pdfMake').onclick=async()=>{
+  let a=$('pdfFrom').value, b=$('pdfTo').value; if(!a||!b){ $('pdfMsg').textContent='先选好日期'; return; } if(a>b){ const x=a; a=b; b=x; }
+  const days=[]; for(let s=a; s<=b; s=addDays(s,1)){ if(MEALS.some(m=>mealHas((S.meals[s]||{})[m.k]))||daySummaryText(s).zh.length) days.push(s); if(days.length>62) break; }
+  if(!days.length){ $('pdfMsg').textContent='这段时间还没有饮食记录'; $('pdfActs').style.display='none'; return; }
+  $('pdfMake').disabled=true; $('pdfMsg').textContent='正在生成…'; $('pdfActs').style.display='none';
+  try{ await document.fonts.ready; }catch(e){}
+  const W=1240, H=1754, P=80, CW=W-2*P, photos=$('pdfPhotos').checked;
+  const opt={pad:30,gap:16,rad:24,head:70,fh:32,fz:29,fe:25,lz:44,le:37,maxPh:560,photos};
+  const pages=[]; let cv,c,y,pno=0;
+  const footer=()=>{ c.textBaseline='alphabetic'; c.fillStyle='#A3A1C4'; c.font='22px '+RF; c.textAlign='center'; c.fillText('小兔日记 · Food log · '+(pno),W/2,H-40); c.textAlign='left'; };
+  const newPage=()=>{ if(cv){ footer(); pages.push(cv); } cv=document.createElement('canvas'); cv.width=W; cv.height=H; c=cv.getContext('2d'); c.fillStyle='#FBFAFF'; c.fillRect(0,0,W,H); y=P; pno++; };
+  const room=hh=>y+hh<=H-P-30;
+  newPage();
+  // cover header
+  c.textBaseline='top'; c.fillStyle='#2B2A4A'; c.font='700 52px '+RF; c.fillText('饮食记录  Food log',P,y); y+=70;
+  c.fillStyle='#6B6990'; c.font='28px '+RF; c.fillText(repDateZh(a)+(a!==b?' – '+repDateZh(b):'')+'　·　'+days.length+' 天有记录',P,y); y+=42;
+  c.fillText(repDateEn(a)+(a!==b?' – '+repDateEn(b):''),P,y); y+=60;
+  for(const s of days){
+    const day=S.meals[s]||{}; const blocks=[]; for(const m of MEALS){ const r=day[m.k]; if(mealHas(r)) blocks.push(await mealBlock(m,r,CW,opt)); }
+    const sb=summaryBlock(s,CW,opt);
+    const dayHead=76; if(!room(dayHead+(blocks[0]?Math.min(blocks[0].H,400):0))) newPage();
+    c.fillStyle='#6C7BFF'; rrect(c,P,y,CW,58,18); c.fill(); c.textBaseline='middle'; c.fillStyle='#FFFFFF'; c.font='700 30px '+RF; c.fillText(repDateZh(s),P+24,y+29);
+    c.textAlign='right'; c.font='600 24px '+RF; c.fillText(repDateEn(s),P+CW-24,y+29); c.textAlign='left'; y+=dayHead;
+    for(const bk of [...blocks,...(sb?[sb]:[])]){ if(!room(bk.H)){ newPage(); c.textBaseline='top'; c.fillStyle='#A3A1C4'; c.font='24px '+RF; c.fillText(repDateZh(s)+'（续）',P,y); y+=40; }
+      bk.draw(c,P,y); y+=bk.H+22; }
+    y+=20;
+  }
+  footer(); pages.push(cv);
+  $('pdfMsg').textContent='正在打包 '+pages.length+' 页…';
+  const jp=[]; for(const p of pages){ const bl=await new Promise(r=>p.toBlob(r,'image/jpeg',0.86)); jp.push({bytes:new Uint8Array(await bl.arrayBuffer()),w:W,h:H}); }
+  pdfBlob=buildPdf(jp); pdfName='food-log-'+a+(a!==b?'_'+b:'')+'.pdf';
+  $('pdfMake').disabled=false; $('pdfActs').style.display='flex';
+  $('pdfMsg').textContent='好啦：'+days.length+' 天，'+pages.length+' 页，'+(pdfBlob.size/1024/1024).toFixed(1)+' MB。';
+};
+async function pdfDeliver(share){
+  if(!pdfBlob) return;
+  if(window.XiaotuAndroid){ const b64=await blobB64(pdfBlob);
+    if(share&&typeof window.XiaotuAndroid.shareFile==='function'){ window.XiaotuAndroid.shareFile(pdfName,'application/pdf',b64); return; }
+    if(window.XiaotuAndroid.saveFile){ window.XiaotuAndroid.saveFile(pdfName,'application/pdf',b64); toast('选一个位置保存 PDF'); return; } }
+  const f=new File([pdfBlob],pdfName,{type:'application/pdf'});
+  if(share){ try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:pdfName}); return; } }catch(e){ if(e.name==='AbortError') return; } }
+  const a=h('a',{href:URL.createObjectURL(pdfBlob),download:pdfName}); document.body.append(a); a.click(); a.remove(); toast('已保存到「下载」');
+}
+$('pdfShare').onclick=()=>pdfDeliver(true);
+$('pdfSave').onclick=()=>pdfDeliver(false);
 const blobB64=b=>new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(String(fr.result).split(',')[1]); fr.readAsDataURL(b); });
+$('repClose').onclick=()=>$('repOv').classList.remove('on');
+
 async function repSaveToPhone(){ if(!repBlob) return;
   if(window.XiaotuAndroid&&window.XiaotuAndroid.saveFile){ window.XiaotuAndroid.saveFile('food-'+cur+'.jpg','image/jpeg',await blobB64(repBlob)); toast('选一个位置保存，比如「图片」或「下载」'); return; }
   try{ const a=h('a',{href:URL.createObjectURL(repBlob),download:'food-'+cur+'.jpg'}); document.body.append(a); a.click(); a.remove(); toast('已保存到「下载」'); }catch(e){ toast('请长按图片保存'); } }
@@ -2511,7 +2649,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v29';
+const APP_VERSION='v30';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
