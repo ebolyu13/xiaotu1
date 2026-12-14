@@ -714,7 +714,7 @@ body.haswall .sync{color:var(--ink)}
     <p class="hint" id="mealHint"></p>
     <h2>📄 导出饮食报告 PDF</h2>
     <div class="panel">
-      <p class="hint">选好日期范围，生成一份英文 PDF，可以直接发给教练。没写英文备注的那餐，会用中文菜名代替。</p>
+      <p class="hint">选好日期范围，生成一份英文 PDF，可以直接发给教练。没写英文的菜名会自动翻译（需要联网），翻好的会填进那一餐的 English 栏，可以再改。</p>
       <div id="pdfHist"></div>
       <div class="tdrow" style="margin-top:0">
         <label class="tdf"><span>从</span><input type="date" id="pdfFrom"></label>
@@ -722,7 +722,8 @@ body.haswall .sync{color:var(--ink)}
       </div>
       <div class="chips" style="margin-top:8px"><button class="chip" data-pr="1">今天</button><button class="chip" data-pr="3">最近 3 天</button><button class="chip" data-pr="7">最近 7 天</button><button class="chip" data-pr="14">最近 14 天</button></div>
       <div class="row" style="justify-content:space-between;margin-top:10px">
-        <label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="pdfPhotos" class="chk" checked>带照片</label>
+        <span class="row" style="gap:14px"><label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="pdfPhotos" class="chk" checked>带照片</label>
+        <label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="pdfTrans" class="chk" checked>自动翻译菜名</label></span>
         <button class="btn" id="pdfMake">📄 生成 PDF</button>
       </div>
       <p class="hint" id="pdfMsg" style="margin:8px 0 0"></p>
@@ -1383,10 +1384,36 @@ function renderMeals(){
     noteEn=h('textarea',{class:'mnote',rows:'1',placeholder:'English (for coach, optional)'}); noteEn.value=r.noteEn||'';
     noteEn.addEventListener('input',()=>grow(noteEn)); requestAnimationFrame(()=>grow(noteEn));
     noteEn.addEventListener('input',()=>{ const rec=mealRec(m.k); rec.noteEn=noteEn.value; if(noteEn.value&&!rec.time&&cur===todayStr()){ rec.time=nowHM(); tm.value=rec.time; } cleanMeals(); save('meals'); renderMealStrip(); });
-    wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note,noteEn,mealDetails(m,r)));
+    const trBtn=h('button',{class:'chip',style:'margin-top:6px;font-size:12px;padding:4px 10px',onclick:async()=>{
+      const src=note.value.trim(); if(!src){ toast('先写中文的「吃了什么」'); return; }
+      trBtn.textContent='翻译中…'; trBtn.disabled=true;
+      try{ const en=await translateZhEn(src); noteEn.value=en; grow(noteEn); const rec=mealRec(m.k); rec.noteEn=en; rec.enAuto=true; cleanMeals(); save('meals'); toast('翻译好了，可以再改改'); }
+      catch(e){ toast('翻译没成功，检查一下网络'); }
+      trBtn.textContent='🌐 中译英'; trBtn.disabled=false; }},'🌐 中译英');
+    wrap.append(h('div',{class:'meal'},h('div',{class:'meal-head'},h('b',null,m.e+' '+m.name),h('div',{class:'row',style:'gap:6px'},status,nowBtn,tm)),grid,note,noteEn,trBtn,mealDetails(m,r)));
   }
   const times=MEALS.map(m=>day[m.k]&&day[m.k].time).filter(Boolean).sort();
   $('mealHint').textContent=(times.length>=2?'今天第一餐 '+times[0]+'，最后一餐 '+times[times.length-1]+'。':'')+(assets?'照片保存在这部手机上。拍照时会自动记下时间。':col?'当前账号下不能上传照片，只能写文字。':'现在是本机模式：照片压缩后存在这台设备上。');
+}
+
+/* ---------- translation (online, Google Translate with MyMemory fallback) ---------- */
+function withTimeout(p,ms){ return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]); }
+async function translateZhEn(q){
+  q=(q||'').trim(); if(!q) return '';
+  try{ const r=await withTimeout(fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=zh-CN&tl=en&dt=t&q='+encodeURIComponent(q)),8000);
+    const j=await r.json(); const out=(j&&j[0]||[]).map(x=>x&&x[0]||'').join('').trim(); if(out) return out; }catch(e){}
+  try{ const r=await withTimeout(fetch('https://api.mymemory.translated.net/get?langpair=zh-CN|en&q='+encodeURIComponent(q)),8000);
+    const j=await r.json(); const out=(j&&j.responseData&&j.responseData.translatedText||'').trim(); if(out&&!/MYMEMORY WARNING/i.test(out)) return out; }catch(e){}
+  throw new Error('translate failed');
+}
+const hasZh=s=>/[\u4e00-\u9fff]/.test(s||'');
+async function translateMissing(from,to,onProgress){
+  const todo=[]; for(let s=from; s<=to; s=addDays(s,1)){ const d=S.meals[s]||{}; MEALS.forEach(m=>{ const r=d[m.k]; if(r&&r.note&&hasZh(r.note)&&!(r.noteEn||'').trim()) todo.push(r); }); }
+  let ok=0, fail=0;
+  for(let i=0;i<todo.length&&i<60;i++){ onProgress&&onProgress(i+1,todo.length);
+    try{ todo[i].noteEn=await translateZhEn(todo[i].note); todo[i].enAuto=true; ok++; }catch(e){ fail++; if(fail>=2&&ok===0) break; } }
+  if(ok) save('meals');
+  return {total:todo.length,ok,fail};
 }
 
 /* ---------- meal report (past days) ---------- */
@@ -1610,7 +1637,11 @@ $('pdfMake').onclick=async()=>{
   let a=$('pdfFrom').value, b=$('pdfTo').value; if(!a||!b){ $('pdfMsg').textContent='先选好日期'; return; } if(a>b){ const x=a; a=b; b=x; }
   const days=[]; for(let s=a; s<=b; s=addDays(s,1)){ if(MEALS.some(m=>mealHas((S.meals[s]||{})[m.k]))||daySummaryText(s).zh.length) days.push(s); if(days.length>62) break; }
   if(!days.length){ $('pdfMsg').textContent='这段时间还没有饮食记录'; $('pdfActs').style.display='none'; return; }
-  $('pdfMake').disabled=true; $('pdfMsg').textContent='正在生成…'; $('pdfActs').style.display='none';
+  $('pdfMake').disabled=true; $('pdfActs').style.display='none';
+  if($('pdfTrans').checked){ $('pdfMsg').textContent='正在翻译菜名…';
+    const tr=await translateMissing(days[0],days[days.length-1],(i,n)=>{ $('pdfMsg').textContent='正在翻译菜名 '+i+'/'+n+'…'; });
+    if(tr.total&&tr.ok) toast('自动翻译了 '+tr.ok+' 个菜名'); if(tr.fail&&!tr.ok) toast('没联网或翻译服务连不上，这次先用中文菜名'); }
+  $('pdfMsg').textContent='正在生成…';
   try{ await document.fonts.ready; }catch(e){}
   const W=1240, H=1754, P=80, CW=W-2*P, photos=$('pdfPhotos').checked;
   const opt={pad:28,gap:16,rad:22,head:64,fh:32,fe:31,le:45,phW:330,phMax:330,photos};
@@ -2744,7 +2775,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderPdfHist(); renderSince(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v33';
+const APP_VERSION='v34';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
