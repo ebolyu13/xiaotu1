@@ -774,6 +774,7 @@ body.haswall .sync{color:var(--ink)}
   <!-- PERIOD -->
   <section class="tab" id="tab-period">
     <h2>🌸 经期</h2>
+    <div id="pwarn"></div>
     <div class="statgrid" id="pstats" style="margin-bottom:12px"></div>
     <div class="panel">
       <div class="cal-head"><button id="calPrev" aria-label="上个月">‹</button><b id="calTitle"></b><button id="calNext" aria-label="下个月">›</button></div>
@@ -1850,6 +1851,7 @@ function renderBodyChart(){
     const map={kg:['体重',' kg','var(--c-body)'],fat:['体脂率','%','var(--c-meals)']}[bcMetric]||['体重',' kg','var(--c-body)'];
     const pts=f(seriesOf(key)); w.append(drawChart([pts],map[1],[map[2]],[''],pb));
     const cmp=cycleCompare(seriesOf(key),runs,map[1].trim()); if(cmp) w.append(cmp);
+    const cpairs=closePairs(cycles()); if(cpairs.length) w.append(h('div',{class:'insight warn',style:'margin-top:8px'},'⚠️ 经期记录里有两段挨得很近（'+cpairs.map(x=>fmtShort(x.p.start)+' 和 '+fmtShort(x.q.start)).join('、')+'），这里先按同一次算。去「经期」页确认一下会更准。'));
     if(pts.length>=2){ const d=Math.round((pts[pts.length-1].y-pts[0].y)*10)/10; info=pts.length+' 次记录，共 '+(d>0?'+':'')+d+map[1].trim()+(info?'　'+info:''); }
     else info='至少 2 次记录才能画出趋势';
   }
@@ -2255,6 +2257,9 @@ function cycles(){
   const C=cfg();
   const days=Object.keys(S.period).filter(s=>S.period[s].on).sort(), set=new Set(days), runs=[];
   for(const s of days){ if(!set.has(addDays(s,-1))){ let n=1; while(set.has(addDays(s,n))) n++; runs.push({start:s,len:n}); } }
+  const rawRuns=runs.map(r=>Object.assign({},r)), sepOK=new Set(S.periodSep||[]);
+  for(let i=runs.length-1;i>0;i--){ const p=runs[i-1], q=runs[i], pe=addDays(p.start,p.len-1);
+    if(diffDays(pe,q.start)<=8&&!sepOK.has(p.start+'|'+q.start)){ p.len=diffDays(p.start,addDays(q.start,q.len-1))+1; p.merged=true; runs.splice(i,1); } }
   const hist=[];   // each completed cycle
   for(let i=1;i<runs.length;i++){
     const gap=diffDays(runs[i-1].start,runs[i].start);
@@ -2276,7 +2281,7 @@ function cycles(){
     // fertile estimate for the current cycle as well
   }
   const ovuSet=new Set(); if(last){ for(let k=0;k<3;k++) ovuSet.add(addDays(addDays(last.start,avgCycle*(k+1)),-14)); }
-  return {runs,hist,gaps,avgCycle,avgLen,spread,last,next,ovu,pred,fert,ovuSet,usingDefault:!gaps.length};
+  return {rawRuns,runs,hist,gaps,avgCycle,avgLen,spread,last,next,ovu,pred,fert,ovuSet,usingDefault:!gaps.length};
 }
 function phaseOf(s,c){
   // find the run that starts on or before s
@@ -2293,8 +2298,26 @@ function phaseOf(s,c){
   if(n<ov-2) return 'fol';
   return 'lut';
 }
+function closePairs(c){ const out=[], sepOK=new Set(S.periodSep||[]); const R=c.rawRuns||[];
+  for(let i=1;i<R.length;i++){ const p=R[i-1], q=R[i], pe=addDays(p.start,p.len-1), gap=diffDays(pe,q.start)-1;
+    if(gap<=7&&!sepOK.has(p.start+'|'+q.start)) out.push({p,q,gap}); } return out; }
+function setPeriodRange(a,b,on){ for(let s=a;s<=b;s=addDays(s,1)){ const o=S.period[s]||(S.period[s]={}); o.on=on; if(!on){ delete o.flow; if(!(o.sym||[]).length) delete S.period[s]; } } }
+function renderPWarn(c){
+  const w=$('pwarn'); if(!w) return; w.replaceChildren();
+  closePairs(c).forEach(({p,q,gap})=>{ const pe=addDays(p.start,p.len-1), qe=addDays(q.start,q.len-1);
+    const lbl=r=>fmtShort(r.start)+(r.len>1?'–'+fmtShort(addDays(r.start,r.len-1)):'')+'（'+r.len+' 天）';
+    w.append(h('div',{class:'insight warn',style:'margin-bottom:12px'},
+      h('b',null,'⚠️ 这两段经期只隔了 '+gap+' 天'),
+      h('div',null,lbl(p)+' 和 '+lbl(q)+' 挨得很近，正常两次经期之间至少隔两三周。是同一次经期中间漏记了，还是有一段点错了？在你确认之前，统计和预测都先按同一次来算。'),
+      h('div',{class:'chips',style:'margin-top:8px'},
+        h('button',{class:'chip on',onclick:()=>{ setPeriodRange(addDays(pe,1),addDays(q.start,-1),true); save(); renderAll(); toast('已合并成 '+fmtShort(p.start)+'–'+fmtShort(qe)); }},'是同一次，把中间 '+gap+' 天补上'),
+        h('button',{class:'chip',onclick:()=>{ setPeriodRange(p.start,pe,false); save(); renderAll(); toast('已删掉 '+fmtShort(p.start)+' 那段'); }},fmtShort(p.start)+' 是点错的，删掉'),
+        h('button',{class:'chip',onclick:()=>{ setPeriodRange(q.start,qe,false); save(); renderAll(); toast('已删掉 '+fmtShort(q.start)+' 那段'); }},fmtShort(q.start)+' 是点错的，删掉'),
+        h('button',{class:'chip',onclick:()=>{ S.periodSep=(S.periodSep||[]).concat(p.start+'|'+q.start); save(); renderAll(); }},'确实是两次，不用管'))));
+  });
+}
 function renderPeriod(){
-  const c=cycles(), t=todayStr(), st=$('pstats'); st.replaceChildren();
+  const c=cycles(); renderPWarn(c); const _c=c, t=todayStr(), st=$('pstats'); st.replaceChildren();
   const dayN=c.last&&cur>=c.last.start?diffDays(c.last.start,cur)+1:null, toNext=c.next?diffDays(cur,c.next):null;
   const ph=phaseOf(cur,c), phN=ph?PHASES.find(p=>p.k===ph).n:null;
   const card=(b,s)=>h('div',{class:'stat',style:'background:var(--surface)'},h('b',null,b),h('span',null,s));
@@ -2816,7 +2839,7 @@ document.querySelectorAll('.segtabs button[data-sub]').forEach(b=>b.addEventList
 function renderAll(){ renderDate(); renderStreak(); renderGreet(); renderRates(); renderSummary(); renderAfter(); renderDrink(); renderBars(); renderDrinkStats(); renderFamily(); renderWeights();
   renderMeasureCond(); renderMetrics(); renderCbGrid(); renderCircLog(); renderWeigh(); renderWeighCond(); renderBodyAll(); renderSupp(); renderMealStrip(); renderMeals(); renderMealToday(); renderFat(); renderFatKnow(); renderTargets(); renderPeriod(); renderJournal(); renderTodos(); renderTidy(); renderArchiveForm(); renderArchive(); renderPdfHist(); renderSince(); renderWall(); renderBackupInfo(); }
 renderAll(); initLocal();
-const APP_VERSION='v35';
+const APP_VERSION='v36';
 $('verLabel').textContent='小兔日记 '+APP_VERSION;
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl=!!navigator.serviceWorker.controller; let reloaded=false;
